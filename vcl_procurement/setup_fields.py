@@ -108,6 +108,14 @@ FIELDS += [
 ]
 
 
+# Bill Upload: every invoice made from a batch points back to it (and shows under the batch's Connections).
+FIELDS += [
+    {"dt": "Purchase Invoice", "fieldname": "custom_bill_upload_batch", "label": "Bill Upload Batch", "fieldtype": "Link",
+     "options": "Bill Upload Batch", "read_only": 1, "no_copy": 1, "search_index": 1, "insert_after": "custom_supplier_reference_no",
+     "description": "The Bill Upload batch this invoice was created from."},
+]
+
+
 def ensure_fields():
     """Create any missing field. Returns the fieldnames it created."""
     made = []

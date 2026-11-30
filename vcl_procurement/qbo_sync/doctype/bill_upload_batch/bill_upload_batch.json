@@ -1,0 +1,193 @@
+{
+ "actions": [],
+ "autoname": "format:BUB-{YYYY}-{#####}",
+ "creation": "2026-11-30 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "description": "Enter supplier bills and credit notes in a table, then create them as Purchase Invoices in one go.",
+ "field_order": [
+  "company",
+  "batch_reference",
+  "column_break_1",
+  "post_as",
+  "invoice_type",
+  "default_cost_center",
+  "section_rows",
+  "rows",
+  "section_totals",
+  "total_bills",
+  "bill_count",
+  "column_break_2",
+  "total_credits",
+  "credit_count",
+  "column_break_3",
+  "net_total",
+  "created_count",
+  "failed_count"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1,
+   "remember_last_selected_value": 1
+  },
+  {
+   "fieldname": "batch_reference",
+   "fieldtype": "Data",
+   "label": "Batch Reference",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "For example: Nelion Nov 2026. Every invoice made from this batch links back to it."
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "post_as",
+   "fieldtype": "Select",
+   "label": "Create Invoices As",
+   "options": "Draft\nSubmitted",
+   "default": "Draft",
+   "reqd": 1,
+   "description": "Draft: you review and submit each invoice in ERPNext."
+  },
+  {
+   "fieldname": "invoice_type",
+   "fieldtype": "Select",
+   "label": "Purchase Invoice Type",
+   "options": "Local Purchase\nImportation costs\nOther",
+   "default": "Local Purchase",
+   "reqd": 1
+  },
+  {
+   "fieldname": "default_cost_center",
+   "fieldtype": "Link",
+   "label": "Default Cost Center",
+   "options": "Cost Center",
+   "description": "Used on rows with no cost center."
+  },
+  {
+   "fieldname": "section_rows",
+   "fieldtype": "Section Break",
+   "label": "Bills and Credit Notes",
+   "description": "Paste from Excel with the Paste Rows button. Credit notes are entered as positive amounts; they become Debit Notes (Purchase Invoice, Is Return)."
+  },
+  {
+   "fieldname": "rows",
+   "fieldtype": "Table",
+   "label": "Rows",
+   "options": "Bill Upload Row"
+  },
+  {
+   "fieldname": "section_totals",
+   "fieldtype": "Section Break",
+   "label": "Totals"
+  },
+  {
+   "fieldname": "total_bills",
+   "fieldtype": "Currency",
+   "label": "Bills",
+   "read_only": 1
+  },
+  {
+   "fieldname": "bill_count",
+   "fieldtype": "Int",
+   "label": "Bill Rows",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "total_credits",
+   "fieldtype": "Currency",
+   "label": "Credit Notes",
+   "read_only": 1
+  },
+  {
+   "fieldname": "credit_count",
+   "fieldtype": "Int",
+   "label": "Credit Note Rows",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "net_total",
+   "fieldtype": "Currency",
+   "label": "Net (Bills less Credits)",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "created_count",
+   "fieldtype": "Int",
+   "label": "Invoices Created",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "failed_count",
+   "fieldtype": "Int",
+   "label": "Rows Failed",
+   "read_only": 1
+  }
+ ],
+ "links": [
+  {
+   "link_doctype": "Purchase Invoice",
+   "link_fieldname": "custom_bill_upload_batch"
+  }
+ ],
+ "modified": "2026-11-30 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "QBO Sync",
+ "name": "Bill Upload Batch",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Accounts Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Accounts User",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  }
+ ],
+ "search_fields": "batch_reference",
+ "show_title_field_in_link": 1,
+ "title_field": "batch_reference",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}
