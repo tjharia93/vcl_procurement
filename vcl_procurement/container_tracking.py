@@ -311,7 +311,9 @@ def print_labels(po, po_detail=None, name=None, format='label'):
         if row['status'] == 'Replaced':
             frappe.throw(_('Replaced identities cannot print active labels. Open the current packing allocation.'))
         row['supplier_name'] = doc.supplier_name or doc.supplier
-        row['qr_uri'] = _qr('/compass/containers/' + quote(row['name'], safe=''))
+        # Scanning the label opens the receive screen (Tanuj, 11/12/2026); labels printed before
+        # this open /compass/containers/<ID>, which still works.
+        row['qr_uri'] = _qr('/receive?c=' + quote(row['name'], safe=''))
     from vcl_procurement.inventory_labels import container_labels_html
     try:
         return dict(html=container_labels_html(rows, format))

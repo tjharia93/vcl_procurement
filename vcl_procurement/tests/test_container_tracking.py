@@ -112,7 +112,7 @@ class ContainerAPI(unittest.TestCase):
         self.assertIsNone(api.container_page(name)['container']['received_qty'])
         self.documents[('Stock Container',name)].pop('received_qty',None)
         html=api.print_labels('PO-1',name=name)['html']
-        self.assertIn('QR:/compass/containers/'+name,html);self.assertIn(name,html)
+        self.assertIn('QR:/receive?c='+name,html);self.assertIn(name,html)
         self.assertEqual(self.documents,before);self.assertEqual(self.seq,4)
         self.denied=True
         with self.assertRaises(PermissionError):api.print_labels('PO-1',name=name)

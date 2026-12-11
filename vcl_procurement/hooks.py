@@ -74,7 +74,8 @@ after_install = "vcl_procurement.install.after_install"
 jinja = {"methods": ["vcl_procurement.reel_intake.reel_print_html",
     "vcl_procurement.reel_identity_print.reel_identity_native",
     "vcl_procurement.bundle_registration.bundle_native_print",
-    "vcl_procurement.container_tracking.container_native_print"]}
+    "vcl_procurement.container_tracking.container_native_print",
+    "vcl_procurement.container_receive.receiving_qr"]}
 
 # Scheduled Tasks
 # ----------------

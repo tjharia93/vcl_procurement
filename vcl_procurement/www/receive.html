@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2B3990">
+<meta name="robots" content="noindex">
+<title>VCL Receive</title>
+<link rel="icon" href="/assets/vcl_procurement/images/vc_icon.png">
+<script>window.csrf_token = "{{ csrf_token }}";</script>
+<style>
+:root{--blue:#2B3990;--ink:#1C1E2E;--muted:#5A5F7A;--line:#DDE0F0;--soft:#EDEEF3;--bg:#F4F6FA;--red:#C0392B;--green:#2E7D32;--amber:#9A6700}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+header{background:var(--blue);color:#fff;padding:12px 16px;padding-top:calc(12px + env(safe-area-inset-top));display:flex;align-items:center;justify-content:space-between}
+header b{font-size:18px}
+header a{color:#fff;opacity:.85;font-size:14px;text-decoration:none}
+main{max-width:620px;margin:0 auto;padding:16px 16px 120px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;margin-top:14px;padding:16px;box-shadow:0 1px 3px rgba(28,30,46,.06)}
+.muted{color:var(--muted);font-size:14px}
+.big{font-size:22px;font-weight:800;margin:2px 0}
+.count{font-size:30px;font-weight:800;color:var(--blue)}
+.bar{height:10px;background:var(--soft);border-radius:999px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--green);width:0}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);margin-top:10px}
+input,select,textarea{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);width:100%}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+@media(max-width:420px){.grid{grid-template-columns:1fr}}
+button{font:inherit;border:0;border-radius:10px;cursor:pointer;min-height:44px}
+.primary{background:var(--blue);color:#fff;font-weight:700;width:100%;padding:14px;font-size:18px}
+.second{background:#fff;color:var(--blue);border:2px solid var(--blue);font-weight:600;width:100%;padding:12px;margin-top:10px}
+.quiet{background:var(--soft);color:var(--ink);font-weight:600;padding:10px 14px}
+.row2{display:flex;gap:8px;margin-top:10px}.row2>*{flex:1}
+.box{display:flex;gap:8px;margin-top:10px}
+.box input{flex:1;min-width:0;text-transform:uppercase}
+.go{background:var(--blue);color:#fff;font-weight:600;padding:0 18px}
+.msg{margin-top:14px;padding:12px 14px;border-radius:10px;font-weight:600}
+.msg.ok{background:#E4F4E6;color:var(--green)}.msg.warn{background:#FFF1D6;color:var(--amber)}.msg.bad{background:#FDE7E4;color:var(--red)}
+h2{font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin:22px 2px 6px}
+h3{font-size:16px;margin:0 0 2px}
+ul{list-style:none;margin:8px 0 0;padding:0}
+li{display:flex;justify-content:space-between;gap:8px;padding:10px 4px;border-top:1px solid var(--soft);cursor:pointer;font-size:15px}
+li b{white-space:nowrap}
+.chip{font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;background:var(--soft);white-space:nowrap}
+.chip.ok{background:#E4F4E6;color:var(--green)}.chip.warn{background:#FFF1D6;color:var(--amber)}.chip.bad{background:#FDE7E4;color:var(--red)}
+.focus{border:2px solid var(--blue)}
+details summary{cursor:pointer;font-weight:600;color:var(--blue);padding:4px 0}
+#viewer{position:fixed;inset:0;background:#000;display:none;flex-direction:column;z-index:10}
+#viewer.on{display:flex}
+#viewer video{flex:1;width:100%;object-fit:cover;min-height:0}
+#viewer .frame{position:absolute;left:50%;top:42%;width:64vmin;height:64vmin;transform:translate(-50%,-50%);border:3px solid rgba(255,255,255,.9);border-radius:16px;box-shadow:0 0 0 100vmax rgba(0,0,0,.35);pointer-events:none}
+#viewer .flash{position:absolute;left:16px;right:16px;top:calc(16px + env(safe-area-inset-top));padding:12px 14px;border-radius:10px;font-weight:700;display:none}
+#viewer .flash.on{display:block}
+#viewer .tally{position:absolute;left:0;right:0;bottom:110px;text-align:center;color:#fff;font-size:22px;font-weight:800;text-shadow:0 1px 4px #000}
+#viewer .foot{display:flex;justify-content:space-between;align-items:center;padding:14px 16px calc(14px + env(safe-area-inset-bottom));background:#000;color:#fff;font-size:14px}
+#viewer .foot button{background:#fff;color:var(--ink);padding:10px 18px;font-weight:700}
+.dock{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+.dock>div{max-width:620px;margin:0 auto}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><b>Receive containers</b><a href="/scan">Scan</a></header>
+<main>
+  <section id="start" class="card" hidden>
+    <h3>Which delivery?</h3>
+    <p class="muted">Scan the QR on the receiving note or on any container label, or type the Purchase Order.</p>
+    <form class="box" id="poForm" autocomplete="off"><input id="poIn" placeholder="PUR-ORD-2026-00328" aria-label="Purchase Order"><button class="go">Open</button></form>
+  </section>
+  <div id="err" class="msg bad" hidden></div>
+  <div id="app" hidden>
+    <section class="card">
+      <div class="muted" id="po"></div>
+      <div class="big" id="supplier"></div>
+      <div><span class="count" id="tally"></span> <span class="muted" id="tallyText"></span></div>
+      <div class="bar"><i id="barFill"></i></div>
+      <div class="muted" id="notice" style="margin-top:8px"></div>
+    </section>
+
+    <section class="card focus" id="focus" hidden>
+      <div class="muted" id="fItem"></div>
+      <div class="big" id="fId"></div>
+      <div><span class="chip" id="fStatus"></span></div>
+      <div id="fAct">
+        <button class="primary" id="fArrive" style="margin-top:12px"></button>
+        <div class="row2"><label style="margin:0">Different quantity<input id="fQty" inputmode="decimal" placeholder="Full pack"></label></div>
+        <button class="second" id="fHoldOpen">Short, damaged or wrong</button>
+        <div id="fHoldBox" hidden><label>What is wrong<textarea id="fWhy" rows="2"></textarea></label><button class="quiet" id="fHold" style="margin-top:8px;width:100%">Put on hold</button></div>
+      </div>
+    </section>
+
+    <div id="flash" class="msg" hidden aria-live="polite"></div>
+
+    <section class="card">
+      <button class="primary" id="camera">Scan containers</button>
+      <form class="box" id="codeForm" autocomplete="off"><input id="code" placeholder="Or type / handheld scan an ID" aria-label="Container ID" autocapitalize="characters" spellcheck="false"><button class="go">Tick</button></form>
+      <details id="detailsBox"><summary>Delivery details used for each scan</summary>
+        <p class="muted">Filled from the last container scanned on this order. Type them once for the first can.</p>
+        <div class="grid">
+          <label>Supplier lot<input id="lot"></label>
+          <label>Expiry date<input id="exp" type="date"></label>
+          <label>Date it arrived<input id="on" type="date"></label>
+          <label>Received into<select id="wh"></select></label>
+        </div>
+      </details>
+    </section>
+
+    <h2>Containers on this order</h2>
+    <div id="lines"></div>
+
+    <section class="card" id="finishCard" hidden>
+      <h3>Finish</h3>
+      <p class="muted" id="finishText"></p>
+      <label>Supplier delivery note no.<input id="dn"></label>
+      <button class="primary" id="finish" style="margin-top:12px"></button>
+      <div id="finishSure" hidden><p class="muted">Containers not scanned in, or on hold, stay off the receipt. The draft posts no stock until it is submitted.</p><div class="row2"><button class="quiet" id="finishNo">Back</button><button class="primary" id="finishYes">Create draft</button></div></div>
+    </section>
+  </div>
+</main>
+<div id="viewer" role="dialog" aria-label="Camera">
+  <video id="video" playsinline muted></video>
+  <div class="frame"></div>
+  <div class="flash" id="camFlash"></div>
+  <div class="tally" id="camTally"></div>
+  <div class="foot"><span>Scan one label after another</span><button type="button" id="stop">Done</button></div>
+</div>
+<script src="/assets/vcl_procurement/js/jsQR-1.4.0.js" defer></script>
+<script>
+(function () {
+  var M = 'vcl_procurement.container_receive.';
+  var $ = function (id) { return document.getElementById(id); };
+  var q = new URLSearchParams(location.search), page = null, focusId = null, busy = false;
+  var stream = null, timer = null, detector = null, lastCode = '', lastAt = 0;
+  var ID = /VCL-IC-\d{4}-\d{4,6}/i;
+
+  function call(method, args, post) {
+    var url = '/api/method/' + method, opts = { credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-Frappe-CSRF-Token': window.csrf_token } };
+    var body = new URLSearchParams(); Object.keys(args || {}).forEach(function (k) { if (args[k] != null) body.set(k, args[k]); });
+    if (post) { opts.method = 'POST'; opts.body = body; } else { url += '?' + body.toString(); }
+    return fetch(url, opts).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (j) {
+        if (res.status === 401 || res.status === 403 && /login/i.test(JSON.stringify(j))) { location.href = '/login?redirect-to=' + encodeURIComponent(location.pathname + location.search); }
+        if (!res.ok) { var m = 'Could not save. Try again.'; try { m = JSON.parse(JSON.parse(j._server_messages)[0]).message; } catch (e) { if (j.exception) m = String(j.exception).split(':').slice(1).join(':').trim() || m; } throw new Error(m); }
+        return j.message;
+      });
+    });
+  }
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  function n(v) { v = Number(v || 0); return (Math.round(v * 1000) / 1000).toLocaleString('en-GB'); }
+  function u(s) { return s === 'Litre' || s === 'Liter' ? 'L' : (s === 'Kg' ? 'kg' : s); }
+  function chip(s, onReceipt) { return onReceipt ? 'chip ok' : s === 'Arrival checked' ? 'chip ok' : s === 'On hold' ? 'chip bad' : 'chip warn'; }
+  function label(r) { return r.purchase_receipt ? 'On ' + r.purchase_receipt : r.status === 'Arrival checked' ? 'Arrived ' + n(r.received_qty) + ' ' + u(r.stock_uom) : r.status; }
+  function containers() { var all = []; (page.lines || []).forEach(function (l) { all = all.concat(l.containers || []); }); return all; }
+  function find(id) { return containers().filter(function (c) { return c.name === id; })[0]; }
+
+  function say(text, kind) {
+    var f = $('flash'); f.textContent = text; f.className = 'msg ' + kind; f.hidden = !text;
+    var c = $('camFlash'); c.textContent = text; c.className = 'flash on msg ' + kind;
+    clearTimeout(say.t); say.t = setTimeout(function () { c.className = 'flash'; }, 2200);
+    if (navigator.vibrate) navigator.vibrate(kind === 'ok' ? 60 : [120, 80, 120]);
+  }
+  function fail(e) { var x = $('err'); x.textContent = e.message || String(e); x.hidden = false; }
+
+  function draw() {
+    $('err').hidden = true; $('start').hidden = true; $('app').hidden = false;
+    $('po').textContent = page.po; $('supplier').textContent = page.supplier_name; $('notice').textContent = page.notice;
+    var p = page.progress;
+    $('tally').textContent = p.arrived + ' of ' + p.total;
+    $('tallyText').textContent = 'scanned in' + (p.on_hold ? ' · ' + p.on_hold + ' on hold' : '') + (p.on_receipt ? ' · ' + p.on_receipt + ' already on a receipt' : '');
+    $('camTally').textContent = p.arrived + ' of ' + p.total;
+    $('barFill').style.width = (p.total ? Math.round(100 * p.arrived / p.total) : 0) + '%';
+    var d = page.defaults;
+    if (!$('lot').dataset.touched) $('lot').value = d.supplier_lot || '';
+    if (!$('exp').dataset.touched) $('exp').value = d.expiry_date || '';
+    if (!$('on').dataset.touched) $('on').value = d.received_on || '';
+    var wh = $('wh'); if (!wh.options.length) { wh.appendChild(el('option', '', '')); page.warehouses.forEach(function (w) { var o = el('option', '', w); o.value = w; wh.appendChild(o); }); }
+    if (!wh.dataset.touched) wh.value = d.warehouse || '';
+    if (!d.supplier_lot) $('detailsBox').open = true;
+    var box = $('lines'); box.textContent = '';
+    if (!page.lines.length) box.appendChild(el('div', 'card muted', 'No ink or chemical lines on this order.'));
+    page.lines.forEach(function (l) {
+      var c = el('section', 'card'); c.appendChild(el('h3', '', l.item_name));
+      var done = (l.containers || []).filter(function (r) { return r.status === 'Arrival checked'; }).length;
+      c.appendChild(el('div', 'muted', 'Ordered ' + n(l.ordered_stock_qty) + ' ' + u(l.stock_uom) + (l.registered ? ' · ' + done + ' of ' + l.containers.length + ' in' : '')));
+      if (!l.registered) { c.appendChild(el('div', 'msg warn', 'No container labels yet. Register the containers on the Purchase Order first, then print the labels.')); }
+      var ul = el('ul');
+      (l.containers || []).forEach(function (r) {
+        var li = el('li'); li.appendChild(el('b', '', r.name)); li.appendChild(el('span', 'muted', n(r.nominal_qty) + ' ' + u(r.stock_uom)));
+        li.appendChild(el('span', chip(r.status, r.purchase_receipt), label(r)));
+        li.onclick = function () { focusId = r.name; drawFocus(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+        ul.appendChild(li);
+      });
+      c.appendChild(ul); box.appendChild(c);
+    });
+    $('finishCard').hidden = !(page.can_finish && p.ready);
+    $('finishText').textContent = p.ready + ' scanned container' + (p.ready === 1 ? '' : 's') + ' not yet on a receipt.';
+    $('finish').textContent = 'Create draft Purchase Receipt (' + p.ready + ')';
+    drawFocus();
+  }
+  function drawFocus() {
+    var r = focusId && find(focusId); $('focus').hidden = !r; if (!r) return;
+    var l = page.lines.filter(function (x) { return (x.containers || []).indexOf(r) >= 0; })[0] || {};
+    $('fItem').textContent = (l.item_name || r.item_name) + ' · ' + n(r.nominal_qty) + ' ' + u(r.stock_uom) + ' pack';
+    $('fId').textContent = r.name;
+    $('fStatus').className = chip(r.status, r.purchase_receipt); $('fStatus').textContent = label(r);
+    var open = !r.purchase_receipt && r.status !== 'Replaced';
+    $('fAct').hidden = !open;
+    $('fArrive').hidden = r.status === 'Arrival checked';
+    $('fArrive').textContent = 'Arrived – ' + n(r.nominal_qty) + ' ' + u(r.stock_uom);
+    $('fQty').parentNode.parentNode.hidden = r.status === 'Arrival checked';
+    $('fHoldBox').hidden = true; $('fQty').value = ''; $('fWhy').value = '';
+  }
+
+  function load(args) {
+    return call(M + 'receive_page', args).then(function (p) {
+      page = p; if (p.focus) focusId = p.focus;
+      if (q.get('po') !== p.po) { q.set('po', p.po); q.delete('c'); history.replaceState(null, '', '/receive?' + q.toString()); }
+      draw();
+    });
+  }
+  function details() {
+    return { supplier_lot: $('lot').value.trim(), expiry_date: $('exp').value, received_on: $('on').value, warehouse: $('wh').value };
+  }
+  function arrive(code, qty) {
+    if (busy) return Promise.resolve(); busy = true;
+    var a = details(); a.po = page.po; a.code = code; if (qty) a.received_qty = qty;
+    return call(M + 'arrive', a, true).then(function (r) {
+      if (r.state === 'needs_details') { stopCamera(); $('detailsBox').open = true; focusId = r.container && r.container.name; }
+      say(r.message, r.ok ? 'ok' : r.state === 'already' ? 'warn' : 'bad');
+      return load({ po: page.po });
+    }).catch(function (e) { say(e.message, 'bad'); }).then(function () { busy = false; });
+  }
+  function hold(code, why) {
+    busy = true;
+    return call(M + 'hold', { po: page.po, code: code, notes: why }, true).then(function (r) { say(r.message, r.ok ? 'warn' : 'bad'); return load({ po: page.po }); })
+      .catch(function (e) { say(e.message, 'bad'); }).then(function () { busy = false; });
+  }
+  function scanned(text) {
+    var m = String(text || '').match(ID);
+    if (!m) { var po = String(text || '').match(/[?&]po=([^&#]+)/); if (po) { load({ po: decodeURIComponent(po[1]) }).catch(fail); return; } say('Not a container label.', 'bad'); return; }
+    var id = m[0].toUpperCase(), now = Date.now();
+    if (id === lastCode && now - lastAt < 2500) return;
+    lastCode = id; lastAt = now; focusId = id;
+    if (!page) { load({ code: id }).catch(fail); return; }
+    arrive(id);
+  }
+
+  ['lot', 'exp', 'on', 'wh'].forEach(function (k) { $(k).addEventListener('input', function () { this.dataset.touched = '1'; }); });
+  $('fArrive').onclick = function () { arrive(focusId, $('fQty').value.trim()); };
+  $('fHoldOpen').onclick = function () { $('fHoldBox').hidden = false; $('fWhy').focus(); };
+  $('fHold').onclick = function () { var w = $('fWhy').value.trim(); if (!w) { $('fWhy').focus(); return; } hold(focusId, w); };
+  $('codeForm').onsubmit = function (e) { e.preventDefault(); scanned($('code').value); $('code').value = ''; };
+  $('poForm').onsubmit = function (e) { e.preventDefault(); var v = $('poIn').value.trim(); if (!v) return; (ID.test(v) ? load({ code: v }) : load({ po: v.toUpperCase() })).catch(fail); };
+  $('finish').onclick = function () { $('finish').hidden = true; $('finishSure').hidden = false; };
+  $('finishNo').onclick = function () { $('finish').hidden = false; $('finishSure').hidden = true; };
+  $('finishYes').onclick = function () {
+    $('finishYes').disabled = true;
+    call('vcl_container_make_receipt', { po: page.po, supplier_delivery_note: $('dn').value.trim(), posting_date: $('on').value || '' }, true).then(function (m) {
+      say('Draft ' + m.receipt + ' created with ' + m.containers + ' containers. Review and submit it in Desk.', 'ok');
+      var a = el('a', 'second', 'Open ' + m.receipt); a.href = '/app/purchase-receipt/' + encodeURIComponent(m.receipt); a.style.display = 'block'; a.style.textAlign = 'center'; a.style.textDecoration = 'none';
+      $('flash').appendChild(el('br')); $('flash').appendChild(a);
+      return load({ po: page.po });
+    }).catch(function (e) { say(e.message, 'bad'); }).then(function () { $('finishYes').disabled = false; $('finish').hidden = false; $('finishSure').hidden = true; });
+  };
+
+  function stopCamera() {
+    if (timer) { clearTimeout(timer); timer = null; }
+    if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+    $('viewer').classList.remove('on');
+  }
+  var canvas = document.createElement('canvas'), ctx = canvas.getContext('2d', { willReadFrequently: true }), video = $('video');
+  function hit(text) { scanned(text); timer = setTimeout(tick, 700); }
+  function tick() {
+    if (!stream) return;
+    if (video.readyState >= 2 && !busy) {
+      if (detector) {
+        detector.detect(video).then(function (codes) { if (codes && codes.length) hit(codes[0].rawValue); else timer = setTimeout(tick, 150); })
+          .catch(function () { detector = null; timer = setTimeout(tick, 150); });
+        return;
+      }
+      if (window.jsQR) {
+        var w = video.videoWidth, h = video.videoHeight, s = Math.min(1, 720 / Math.max(w, h));
+        canvas.width = Math.round(w * s); canvas.height = Math.round(h * s);
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        var img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        var r = window.jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
+        if (r && r.data) { hit(r.data); return; }
+      }
+    }
+    timer = setTimeout(tick, 200);
+  }
+  $('camera').onclick = function () {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { say('This browser cannot open the camera. Type the ID instead.', 'bad'); return; }
+    detector = null;
+    if ('BarcodeDetector' in window) { try { detector = new window.BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { detector = null; } }
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }).then(function (s) {
+      stream = s; video.srcObject = s; $('viewer').classList.add('on'); return video.play();
+    }).then(tick).catch(function () { stopCamera(); say('Camera not allowed. Allow it in the browser settings, or type the ID.', 'bad'); });
+  };
+  $('stop').onclick = stopCamera;
+  document.addEventListener('visibilitychange', function () { if (document.hidden) stopCamera(); });
+
+  var c = q.get('c'), po = q.get('po');
+  if (c) load({ code: c }).catch(fail);
+  else if (po) load({ po: po }).catch(fail);
+  else $('start').hidden = false;
+})();
+</script>
+</body>
+</html>

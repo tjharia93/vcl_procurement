@@ -18,7 +18,10 @@ def normalize(code):
     text = str(code or '').strip()
     if not text or len(text) > MAX_LEN:
         return None
-    if '/' in text:
+    query = re.search(r'[?&]c=([^&#]+)', text)
+    if query:
+        text = unquote(query.group(1))
+    elif '/' in text:
         path = urlparse(text).path if '://' in text else text.split('?', 1)[0]
         parts = [p for p in path.split('/') if p]
         text = unquote(parts[-1]) if parts else ''

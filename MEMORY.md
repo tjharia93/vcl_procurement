@@ -2,6 +2,13 @@
 
 Last updated: **2026-11-17**
 
+## QR receiving for ink/chemical containers (/receive) — 2026-12-11 (branch `claude/qr-container-receiving`, NOT merged, NOT deployed; no migrate)
+- Tanuj, 11/12: make receiving labelled containers easier with the QR. Defaults chosen and told to him: quantity defaults to the nominal pack; any stores role (Stock User and up) can scan in; only Stock Manager/System Manager can create the draft receipt (existing Server Script `vcl_container_make_receipt`), and a person submits it.
+- `www/receive.html` + `receive.py` (route `/receive?po=PO` or `?c=VCL-IC-...`), API `container_receive.py` (`receive_page`, `arrive`, `hold`), rules in `container_receive_core.py` (tests `tests/test_container_receive.py`). Blank lot/expiry/date/warehouse take the last checked container on the same PO. Camera code copied from /scan.
+- Container label QR now encodes `/receive?c=<ID>` (`container_tracking.print_labels`). Old labels (`/compass/containers/<ID>`) still work; `scan_core.normalize` reads both.
+- Receiving note QR: jinja method `container_receive.receiving_qr(po)`. The print format "VCL PO Receiving Note" lives on the site, not here: AFTER deploy add `<img src="{{ receiving_qr(doc.name) }}" style="width:28mm">` to its header. Do not add it before deploy (the method won't exist and printing breaks).
+- Stock User has no read on Stock Container; /receive bypasses that by role gate (`RECEIVE_ROLES`). Never run on a bench; screens checked only against a local mock at 390px.
+
 ## State
 - Version in `__init__.py`: 1.1.2.
 - What is live on the site (checked by API, 17/11/2026 evening): main at `e85085b`. `worklist`,
