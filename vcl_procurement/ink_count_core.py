@@ -1,0 +1,170 @@
+"""Ink Room count (Desk page): pure rules, no frappe.
+
+One Register press is one group of tins of one item: some full tins and some opened tins,
+each opened tin with its own estimated quantity. It becomes one tagging sheet
+(EXIST-BULK-<batch>-<row>), so Tick and Book see it as one sheet. Plans are built here so
+a retry of the same press rebuilds exactly the same references and plans.
+"""
+import re
+import uuid
+
+from vcl_procurement.tagged_stock_core import text, number, event_date
+from vcl_procurement.existing_stock_core import ledger_qty
+
+COUNTER = 'Ink Room Counter'
+MANAGERS = ('Stock Manager', 'System Manager')
+DEFAULT_INK_ROOM = 'Ink Room - VCL'
+_UUID = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
+
+
+def access(roles, user, approvers):
+    """What this user may do on the page. Book stays with the existing approvers."""
+    roles = set(roles or ())
+    count = bool(roles & (set(MANAGERS) | {COUNTER}))
+    return dict(count=count, book=count and bool(roles & set(MANAGERS)) and user in approvers)
+
+
+def batch_id(value):
+    value = str(value or '').strip().lower()
+    if not _UUID.match(value):
+        raise ValueError('Reload the page: this Register press has no valid batch reference.')
+    return value
+
+
+def reference(batch, index):
+    """Row reference inside one batch. Same batch and row number always give the same reference."""
+    return 'EXIST-BULK-%s-%s' % (batch, uuid.uuid5(uuid.UUID(batch), str(index)))
+
+
+def group_plans(form, company, warehouse, today):
+    """[(reference, plan)] for one Register press.
+
+    form: batch, item_code, stock_uom, nominal_qty, full_count, opened (list of estimated
+    quantities, '' = not known), supplier_name, supplier_lot, expiry_date, notes, observed_on.
+    Full tins go in one registration; each opened tin is its own (the tagging rules refuse
+    a part-used group).
+    """
+    if not isinstance(form, dict):
+        raise ValueError('Enter the tins to register.')
+    batch = batch_id(form.get('batch'))
+    nominal = number(form.get('nominal_qty'), 'pack size per tin')
+    full = form.get('full_count')
+    full = 0 if full in (None, '', 0, '0') else number(full, 'number of full tins', integer=True, maximum=200)
+    opened = form.get('opened') or []
+    if not isinstance(opened, list):
+        raise ValueError('List the opened tins one by one.')
+    if not full and not opened:
+        raise ValueError('Enter at least one full or opened tin.')
+    if full + len(opened) > 200:
+        raise ValueError('Register at most 200 tins at a time.')
+    base = dict(kind='Container', company=text(company, 'Company'), warehouse=text(warehouse, 'Ink Room warehouse'),
+                material=text(form.get('item_name') or form.get('item_code'), 'Ink'),
+                item_code=text(form.get('item_code'), 'Ink'), stock_uom=form.get('stock_uom'),
+                nominal_qty=nominal, observed_on=event_date(form.get('observed_on'), today),
+                supplier_name=text(form.get('supplier_name') or '', 'Brand / supplier', 140, False),
+                supplier_lot=text(form.get('supplier_lot') or '', 'Lot', 140, False),
+                expiry_date=text(form.get('expiry_date') or '', 'Expiry date', 10, False),
+                notes=text(form.get('notes') or '', 'Notes', 2000, False),
+                ledger_status='Not sure', existing_ids=[])
+    plans = []
+    if full:
+        plans.append(dict(base, count=full, fill_state='Full'))
+    for qty in opened:
+        if qty in (None, ''):
+            plans.append(dict(base, count=1, fill_state='Unknown', observed_qty=''))
+            continue
+        left = number(qty, 'estimated quantity left in an opened tin')
+        if left >= nominal:
+            raise ValueError('An opened tin must hold less than the pack size. Count a full one as full.')
+        plans.append(dict(base, count=1, fill_state='Part used', observed_qty=left))
+    return [(reference(batch, i), p) for i, p in enumerate(plans)]
+
+
+def in_scope(kind, warehouse, ink_room):
+    return kind == 'Container' and warehouse == ink_room
+
+
+def book_rows(units, items, balances):
+    """One row per ink: what was counted and how it goes into the books.
+
+    units: Ink Room container units (dicts: name, item_code, kind, stock_uom, fill_state,
+      quantity_known, observed_qty, count_outcome, status, active_movement, ledger_status,
+      stock_draft, stock_draft_status, modified).
+    items: {item_code: {stock_uom, has_batch_no, item_name}}.
+    balances: {item_code: {qty, valuation_rate}} in the Ink Room today.
+    route: 'Tick first' (tins not yet ticked), 'Done' (every counted tin is on a submitted
+    draft), 'Opening' (the books hold none here) or 'Reconcile' (the books hold some here,
+    so the opening draft would refuse it).
+    """
+    by_item = {}
+    for u in units:
+        by_item.setdefault(u.get('item_code') or '', []).append(u)
+    out = []
+    for code in sorted(by_item):
+        mine = sorted(by_item[code], key=lambda u: u['name'])
+        item = items.get(code) or {}
+        bal = balances.get(code) or {}
+        row = dict(item_code=code, item_name=item.get('item_name') or code, stock_uom=item.get('stock_uom'),
+                   has_batch_no=bool(item.get('has_batch_no')), tins=len(mine), unticked=0, present=0, held=0,
+                   not_found=0, counted_qty=0.0, held_qty=0.0, unknown=[], book_qty=float(bal.get('qty') or 0),
+                   valuation_rate=float(bal.get('valuation_rate') or 0), units=[], blockers=[], in_draft=[])
+        for u in mine:
+            outcome = u.get('count_outcome') or ''
+            if not outcome:
+                row['unticked'] += 1
+                continue
+            if outcome == 'Not found':
+                row['not_found'] += 1
+                continue
+            try:
+                qty = ledger_qty(u, row['stock_uom']) if code else None
+            except ValueError as exc:
+                row['unknown'].append(str(exc))
+                qty = None
+            if outcome == 'Held' or u.get('status') != 'Available' or u.get('active_movement'):
+                row['held'] += 1
+                row['held_qty'] += qty or 0
+                continue
+            row['present'] += 1
+            row['counted_qty'] += qty or 0
+            row['units'].append(dict(name=u['name'], modified=str(u.get('modified'))))
+            if u.get('stock_draft') and u.get('stock_draft_status') in ('Draft', 'Submitted'):
+                row['in_draft'].append((u['stock_draft'], u['stock_draft_status']))
+        row['counted_qty'] = round(row['counted_qty'], 6)
+        row['held_qty'] = round(row['held_qty'], 6)
+        if not code:
+            row['blockers'].append('These tins have no item. Register them again with the right ink.')
+        if row['unknown']:
+            row['blockers'] += row['unknown']
+        if row['unticked']:
+            route = 'Tick first'
+        elif not row['present']:
+            route = 'Nothing to book'
+        elif row['in_draft'] and len(row['in_draft']) == row['present'] and all(s == 'Submitted' for _, s in row['in_draft']):
+            route = 'Done'
+        elif row['in_draft']:
+            route = 'In draft'
+        elif row['book_qty']:
+            route = 'Reconcile'
+            if row['has_batch_no']:
+                row['blockers'].append('This ink is batch-tracked. Reconcile its batches in Stock Reconciliation by hand.')
+        else:
+            route = 'Opening'
+        row['route'] = route
+        row['drafts'] = sorted({d for d, _ in row.pop('in_draft')})
+        row.pop('unknown')
+        out.append(row)
+    return out
+
+
+def reconciliation_lines(rows, warehouse):
+    """Lines for a new Stock Reconciliation: counted quantity per ink at today's rate."""
+    lines = []
+    for r in rows:
+        if r['route'] != 'Reconcile' or r['blockers']:
+            raise ValueError('%s cannot be reconciled from here yet.' % r['item_code'])
+        lines.append(dict(item_code=r['item_code'], warehouse=warehouse, qty=r['counted_qty'],
+                          valuation_rate=r['valuation_rate']))
+    if not lines:
+        raise ValueError('Choose at least one ink to reconcile.')
+    return lines

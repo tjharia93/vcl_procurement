@@ -1,0 +1,29 @@
+{
+ "content": null,
+ "creation": "2026-12-15 10:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Page",
+ "idx": 0,
+ "modified": "2026-12-15 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Reel Tracking",
+ "name": "ink-room-count",
+ "owner": "Administrator",
+ "page_name": "ink-room-count",
+ "roles": [
+  {
+   "role": "Stock Manager"
+  },
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "Ink Room Counter"
+  }
+ ],
+ "script": null,
+ "standard": "Yes",
+ "style": null,
+ "system_page": 0,
+ "title": "Ink Room count"
+}

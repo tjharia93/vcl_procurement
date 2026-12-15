@@ -2,6 +2,14 @@
 
 Last updated: **2026-11-17**
 
+## Ink Room count Desk page — 2026-12-15 (branch `claude/project-thread-1krc1b`, NOT merged, NOT deployed; MIGRATE needed)
+- Tanuj, 15/12: a Desk version of the Ink Room opening count (SOP "Ink Room opening count and tagging existing tins", section "Desk version"). Desk page `/app/ink-room-count` (`reel_tracking/page/ink_room_count/`), server `ink_count.py`, rules `ink_count_core.py`, tests `tests/test_ink_count.py`.
+- Reuses `tagged_stock._register`, `existing_stock._record_sheet`, `set_item`, `prepare_draft` (the whitelisted `register` / `record_sheet` now gate and call these). Same VCL-IC series, Physical Stock Unit, Stock Tag Registration and labels. One Register press = one sheet `EXIST-BULK-<batch>-<uuid5(batch,row)>`, so a retry rebuilds the same references.
+- Access: new role **Ink Room Counter** (pre_model_sync patch `add_ink_room_counter_role`, also after_install) for Peter and Gloria (not Shiro): Register and Tick only, read-only perms on Physical Stock Unit, Stock Tag Registration, Tagging Sheet Return. They still need Stock User (Item, Warehouse, Company read) and desk access. The page only touches containers in `ink_room_warehouse` (site config, default "Ink Room - VCL"). Book = Stock Manager + `tagged_stock_item_approvers` (Tanuj), unchanged.
+- Book: no Ink Room balance → opening draft (existing). Balance exists → `reconcile_lines` marks tins In books and the page opens an UNSAVED Stock Reconciliation filled with counted qty at the Bin valuation rate (item triggers not run, or they overwrite qty). Units are not linked to that voucher. Held tins are left out (page warns). Batch-tracked inks are refused for reconcile.
+- Labels: standard print (100 x 30 or A4) until the Ink Room label printer exists.
+- Checked only with unit tests and a 390px mock of the page; never run on a bench.
+
 ## QR receiving for ink/chemical containers (/receive) — 2026-12-11 (branch `claude/qr-container-receiving`, NOT merged, NOT deployed; no migrate)
 - Tanuj, 11/12: make receiving labelled containers easier with the QR. Defaults chosen and told to him: quantity defaults to the nominal pack; any stores role (Stock User and up) can scan in; only Stock Manager/System Manager can create the draft receipt (existing Server Script `vcl_container_make_receipt`), and a person submits it.
 - `www/receive.html` + `receive.py` (route `/receive?po=PO` or `?c=VCL-IC-...`), API `container_receive.py` (`receive_page`, `arrive`, `hold`), rules in `container_receive_core.py` (tests `tests/test_container_receive.py`). Blank lot/expiry/date/warehouse take the last checked container on the same PO. Camera code copied from /scan.

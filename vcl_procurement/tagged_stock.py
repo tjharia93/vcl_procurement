@@ -152,6 +152,14 @@ def _reserve_ids(p):
 @frappe.whitelist()
 def options():
     _gate()
+    return dict(companies=frappe.get_list('Company', pluck='name', limit_page_length=0),
+        container_items=container_items(),
+        warehouses=frappe.get_list('Warehouse', filters={'disabled':0,'is_group':0},
+            fields=['name','company'], limit_page_length=0), stock_notice=NOTICE)
+
+
+def container_items():
+    """Stock items that take container labels: Kg or Litre, in the ink/chemical item groups."""
     groups={g.name:g.parent_item_group for g in frappe.get_list('Item Group',fields=['name','parent_item_group'],limit_page_length=0)}
     allowed=frappe.conf.get('ic_container_item_groups') or ['Inks and Printing Chemicals']
     def eligible(group):
@@ -161,15 +169,17 @@ def options():
             seen.add(group);group=groups.get(group)
         return False
     items=frappe.get_list('Item',filters={'disabled':0,'is_stock_item':1},fields=['name','item_name','stock_uom','item_group'],limit_page_length=0)
-    return dict(companies=frappe.get_list('Company', pluck='name', limit_page_length=0),
-        container_items=[i for i in items if i.stock_uom in ('Kg','Litre','Liter') and eligible(i.item_group)],
-        warehouses=frappe.get_list('Warehouse', filters={'disabled':0,'is_group':0},
-            fields=['name','company'], limit_page_length=0), stock_notice=NOTICE)
+    return [i for i in items if i.stock_uom in ('Kg','Litre','Liter') and eligible(i.item_group)]
 
 
 @frappe.whitelist(methods=['POST'])
 def register(reference, plan, physically_verified=0):
     _gate()
+    return _register(reference, plan, physically_verified)
+
+
+def _register(reference, plan, physically_verified=0):
+    """register() without the role gate. Callers gate first (ink_count gates the Ink Room page)."""
     if str(physically_verified) != '1':
         frappe.throw('Confirm that these physical units were checked at the source and existing labels were inspected.')
     reference = _validate(rules.text, reference, 'Registration reference')
