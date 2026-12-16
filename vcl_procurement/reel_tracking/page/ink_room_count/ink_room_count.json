@@ -19,6 +19,9 @@
   },
   {
    "role": "Ink Room Counter"
+  },
+  {
+   "role": "Stock User"
   }
  ],
  "script": null,

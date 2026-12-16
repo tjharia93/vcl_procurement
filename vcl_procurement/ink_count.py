@@ -8,7 +8,8 @@ Three tabs, all on the functions the Compass and existing-stock pages already us
    Reconciliation when the books already hold the ink in the Ink Room.
 
 Access (Tanuj, 15/12/2026): Peter and Gloria count, Book is Tanuj only.
-- Register and Tick: Stock Manager, System Manager, or the Ink Room Counter role. This page only
+- Register and Tick: Stock Manager, System Manager, Stock User (Tanuj, 16/12/2026) or the Ink Room
+  Counter role. This page only
   reaches ink and chemical containers in the Ink Room (site config `ink_room_warehouse`,
   default "Ink Room - VCL"), whoever uses it.
 - Book: unchanged. Stock Manager plus the approver list (`tagged_stock_item_approvers`).
@@ -37,7 +38,7 @@ def _ink_room():
 
 def _count_gate():
     if not core.access(frappe.get_roles(), frappe.session.user, _approvers())['count']:
-        frappe.throw('The Ink Room count needs the Ink Room Counter or Stock Manager role.', frappe.PermissionError)
+        frappe.throw('The Ink Room count needs the Stock User, Ink Room Counter or Stock Manager role.', frappe.PermissionError)
     for dt in (UNIT, REG, SHEET):
         if not frappe.db.exists('DocType', dt):
             frappe.throw('Deploy vcl_procurement and run migrate to install the Ink Room count.')

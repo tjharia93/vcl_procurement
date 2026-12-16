@@ -12,6 +12,8 @@ from vcl_procurement.tagged_stock_core import text, number, event_date
 from vcl_procurement.existing_stock_core import ledger_qty
 
 COUNTER = 'Ink Room Counter'
+# Tanuj 16/12/2026: Stock User may Register and Tick too, so Peter and Gloria need no extra role.
+COUNTERS = (COUNTER, 'Stock User')
 MANAGERS = ('Stock Manager', 'System Manager')
 DEFAULT_INK_ROOM = 'Ink Room - VCL'
 _UUID = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
@@ -20,7 +22,7 @@ _UUID = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 def access(roles, user, approvers):
     """What this user may do on the page. Book stays with the existing approvers."""
     roles = set(roles or ())
-    count = bool(roles & (set(MANAGERS) | {COUNTER}))
+    count = bool(roles & (set(MANAGERS) | set(COUNTERS)))
     return dict(count=count, book=count and bool(roles & set(MANAGERS)) and user in approvers)
 
 
