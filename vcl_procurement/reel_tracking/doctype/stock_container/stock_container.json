@@ -210,6 +210,12 @@
       "read": 1,
       "report": 1,
       "role": "Ink Room Counter"
+    },
+    {
+      "print": 1,
+      "read": 1,
+      "report": 1,
+      "role": "Stock User"
     }
   ]
 }

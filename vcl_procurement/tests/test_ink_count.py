@@ -24,7 +24,9 @@ class Rules(unittest.TestCase):
     def test_access_counters_count_and_only_tanuj_books(self):
         A = lambda roles, user='peter@test': core.access(roles, user, {TANUJ})
         self.assertEqual(A(['Ink Room Counter']), dict(count=True, book=False))
-        self.assertEqual(A(['Stock User']), dict(count=False, book=False))
+        self.assertEqual(A(['Stock User']), dict(count=True, book=False))
+        self.assertEqual(A(['Stock User'], TANUJ), dict(count=True, book=False))
+        self.assertEqual(A(['Purchase User']), dict(count=False, book=False))
         self.assertEqual(A(['Stock Manager']), dict(count=True, book=False))
         self.assertEqual(A(['Stock Manager'], TANUJ), dict(count=True, book=True))
         # The approver list alone is not enough: Book keeps the Stock Manager gate too.
@@ -188,7 +190,7 @@ class Page(unittest.TestCase):
         self.assertIn('quantity unknown', out['units'][4]['spec'])
 
     def test_without_a_count_role_nothing_works(self):
-        self.roles = ['Stock User']
+        self.roles = ['Purchase User']
         for call in (api.count_page, self.press):
             with self.assertRaises(_Thrown): call()
 
