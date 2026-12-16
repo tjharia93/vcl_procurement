@@ -4,6 +4,8 @@ import frappe
 def after_install():
     from vcl_procurement.reels import ensure_reel_fields
 
+    from vcl_procurement.patches.add_ink_room_counter_role import execute as add_ink_room_counter_role
+    add_ink_room_counter_role()
     _ensure_settings_doc()
     ensure_reel_fields()
     # A patch alone is not enough here: installing an app stamps its patches as done without running them.

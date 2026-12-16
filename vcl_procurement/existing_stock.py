@@ -229,6 +229,11 @@ def tagging_sheet(reference):
 def record_sheet(sheet_id, reference, signed_by, signed_on, rows):
     """Record the signed tagging sheet exactly as ticked."""
     _gate()
+    return _record_sheet(sheet_id, reference, signed_by, signed_on, rows)
+
+
+def _record_sheet(sheet_id, reference, signed_by, signed_on, rows):
+    """record_sheet() without the role gate. Callers gate first (ink_count gates the Ink Room page)."""
     sheet_id = _validate(tag_rules.text, sheet_id, 'Sheet record ID')
     signed_by = _validate(tag_rules.text, signed_by, 'Name of the person who signed')
     regs = _sheet_regs(reference)
