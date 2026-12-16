@@ -78,8 +78,34 @@ class Rules(unittest.TestCase):
         mag = R([self.unit('M', item_code='MAG')], {'MAG': dict(qty=5)})['MAG']
         self.assertEqual(mag['route'], 'Reconcile'); self.assertTrue(mag['blockers'])
 
+    def test_book_stock_splits_into_tins_and_no_tin(self):
+        items = {'CYAN': dict(stock_uom='Kg', has_batch_no=0, item_name='Process Cyan'),
+                 'BLACK': dict(stock_uom='Kg', has_batch_no=0, item_name='Black')}
+        units = [self.unit('A'), self.unit('B', fill_state='Part used', observed_qty=7.5),
+                 self.unit('C', count_outcome='Held', status='On hold')]
+        rows = {r['item_code']: r for r in core.book_rows(
+            units, items, {'CYAN': dict(qty=100, valuation_rate=350), 'BLACK': dict(qty=60)},
+            {'CYAN': dict(tins=2, qty=40)})}
+        c = rows['CYAN']
+        # 100 in the books: 40 in purchase tins, 47.5 in counted tins (20 of it held), 12.5 in no tin.
+        self.assertEqual((c['book_qty'], c['po_qty'], c['in_tins_qty'], c['not_in_tins_qty'], c['target_qty'], c['route']),
+                         (100, 40, 87.5, 12.5, 67.5, 'Reconcile'))
+        b = rows['BLACK']
+        self.assertEqual((b['route'], b['in_tins_qty'], b['not_in_tins_qty']), ('Not counted', 0, 60))
+        same = core.book_rows([self.unit('A')], items, {'CYAN': dict(qty=60)}, {'CYAN': dict(tins=2, qty=40)})[0]
+        self.assertEqual((same['route'], same['not_in_tins_qty']), ('Matches', 0))
+        over = core.book_rows([self.unit('A')], items, {'CYAN': dict(qty=5)})[0]
+        self.assertEqual(over['not_in_tins_qty'], -15)
+
+    def test_tin_totals_for_the_register_tab(self):
+        units = [self.unit('A', count_outcome=''), self.unit('B', fill_state='Unknown', quantity_known=0, observed_qty=None),
+                 self.unit('C', count_outcome='Not found')]
+        t = core.tin_totals(units, {'CYAN': dict(tins=1, qty=20)})['CYAN']
+        self.assertEqual(t, dict(tins=3, qty=40, unknown=1))
+        self.assertEqual(core.split(55, 40), dict(book_qty=55, in_tins_qty=40, not_in_tins_qty=15))
+
     def test_reconciliation_lines_only_for_clean_reconcile_rows(self):
-        row = dict(item_code='CYAN', route='Reconcile', blockers=[], counted_qty=27.5, valuation_rate=350)
+        row = dict(item_code='CYAN', route='Reconcile', blockers=[], target_qty=27.5, valuation_rate=350)
         self.assertEqual(core.reconciliation_lines([row], ROOM),
                          [dict(item_code='CYAN', warehouse=ROOM, qty=27.5, valuation_rate=350)])
         for bad in ([dict(row, route='Opening')], [dict(row, blockers=['x'])], []):
@@ -143,6 +169,19 @@ class Page(unittest.TestCase):
         self.assertEqual(page['access'], dict(count=True, book=False))
         self.assertEqual(page['warehouse'], ROOM)
 
+    def purchase_tin(self, name='VCL-IC-2026-00900', receipt='MAT-PRE-1', submitted=1):
+        self.docs[('Stock Container', name)] = self.Saved(name=name, item_code='CYAN-FAHA', nominal_qty=20, received_qty=None,
+                                                          warehouse=ROOM, status='Arrival checked', purchase_receipt=receipt)
+        self.docs[('Purchase Receipt', receipt)] = self.Saved(name=receipt, docstatus=submitted)
+
+    def test_count_page_shows_book_stock_in_tins_and_in_no_tin(self):
+        self.press(full_count=2, opened=['7.5'])
+        self.purchase_tin()
+        self.purchase_tin('VCL-IC-2026-00901', 'MAT-PRE-2', submitted=0)  # receipt still a draft: not in the books
+        self.bins = [dict(item_code='CYAN-FAHA', actual_qty=100.0, valuation_rate=310.0)]
+        ink = next(i for i in api.count_page()['items'] if i['name'] == 'CYAN-FAHA')
+        self.assertEqual((ink['book_qty'], ink['tins'], ink['in_tins_qty'], ink['not_in_tins_qty']), (100, 4, 67.5, 32.5))
+
     def test_unknown_opened_tin_stays_unknown(self):
         out = self.press()
         self.assertIsNone(out['units'][4]['observed_qty'])
@@ -204,8 +243,10 @@ class Page(unittest.TestCase):
         names = self.counted()
         self.bins = [dict(item_code='CYAN-FAHA', actual_qty=55.0, valuation_rate=310.0)]
         with self.assertRaises(_Thrown): api.book_opening('OPEN-1', 'CYAN-FAHA', 300, '2026-11-16')
+        self.purchase_tin()
         out = api.reconcile_lines('["CYAN-FAHA"]')
-        self.assertEqual(out['lines'], [dict(item_code='CYAN-FAHA', warehouse=ROOM, qty=67.5, valuation_rate=310.0)])
+        # The balance becomes what the tins hold: 67.5 counted plus a 20 kg purchase tin.
+        self.assertEqual(out['lines'], [dict(item_code='CYAN-FAHA', warehouse=ROOM, qty=87.5, valuation_rate=310.0)])
         self.assertEqual({self.unit(n).ledger_status for n in names}, {'Already recorded'})
         self.assertEqual(self.inserted, [])  # no voucher saved; Tanuj saves it in Desk
         self.assertFalse(out['stock_posted'])
@@ -218,7 +259,7 @@ class Files(unittest.TestCase):
         page = json.loads((root / 'reel_tracking/page/ink_room_count/ink_room_count.json').read_text())
         self.assertEqual((page['name'], page['module'], page['standard']), ('ink-room-count', 'Reel Tracking', 'Yes'))
         self.assertIn(core.COUNTER, [r['role'] for r in page['roles']])
-        for dt in ('physical_stock_unit', 'stock_tag_registration', 'tagging_sheet_return'):
+        for dt in ('physical_stock_unit', 'stock_tag_registration', 'tagging_sheet_return', 'stock_container'):
             perms = json.loads((root / f'reel_tracking/doctype/{dt}/{dt}.json').read_text())['permissions']
             mine = [p for p in perms if p['role'] == core.COUNTER]
             self.assertEqual(len(mine), 1)

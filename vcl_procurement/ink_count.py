@@ -107,7 +107,17 @@ def count_page():
         s['summary'] = sheet_rules.sheet_summary(s['units'])
         out.append(s)
     out.sort(key=lambda s: (s['observed_on'], s['reference']), reverse=True)
-    items = [dict(name=i.name, item_name=i.item_name, stock_uom=i.stock_uom) for i in tagged_stock.container_items()]
+    # Per ink: book stock in the Ink Room, what labelled tins hold, and what no tin holds yet.
+    # Counters see this; they never have to say whether stock is in the books.
+    room_units = _units({'warehouse': room, 'kind': 'Container'})
+    tins = core.tin_totals(room_units, _po_tins(room, room_units))
+    found = tagged_stock.container_items()
+    balances = _balances(room, {i.name for i in found})
+    items = []
+    for i in found:
+        t = tins.get(i.name) or dict(tins=0, qty=0, unknown=0)
+        items.append(dict(name=i.name, item_name=i.item_name, stock_uom=i.stock_uom, tins=t['tins'],
+                          unknown_tins=t['unknown'], **core.split((balances.get(i.name) or {}).get('qty'), t['qty'])))
     return dict(company=company, warehouse=room, today=nowdate(), user=frappe.session.user,
                 access=core.access(frappe.get_roles(), frappe.session.user, _approvers()),
                 items=sorted(items, key=lambda i: (i['item_name'] or i['name']).casefold()),
@@ -172,19 +182,53 @@ def tick(sheet_id, sheet, signed_by, signed_on, rows):
 
 # ---------------------------------------------------------------- 3. Book (Tanuj)
 
+def _balances(room, codes):
+    """{item_code: {qty, valuation_rate}} in the Ink Room, from the Bins."""
+    if not codes:
+        return {}
+    return {b.item_code: dict(qty=b.actual_qty, valuation_rate=b.valuation_rate)
+            for b in frappe.get_list('Bin', filters={'item_code': ['in', sorted(codes)], 'warehouse': room},
+                                     fields=['item_code', 'actual_qty', 'valuation_rate'], limit_page_length=0)}
+
+
+def _po_tins(room, units):
+    """Labelled purchase tins (Stock Container) in the Ink Room whose Purchase Receipt is submitted,
+    so their contents are in the books: {item_code: {tins, qty}}. A purchase tin registered again
+    in the count is left out here; the count already holds it."""
+    rows = frappe.get_list('Stock Container', filters={'warehouse': room, 'status': 'Arrival checked'},
+                           fields=['name', 'item_code', 'nominal_qty', 'received_qty', 'purchase_receipt'],
+                           limit_page_length=0)
+    receipts = sorted({r.purchase_receipt for r in rows if r.purchase_receipt})
+    booked = set(frappe.get_list('Purchase Receipt', filters={'name': ['in', receipts], 'docstatus': 1},
+                                 pluck='name', limit_page_length=0)) if receipts else set()
+    counted = {u.get('source_name') for u in units if u.get('source_doctype') == 'Stock Container'}
+    out = {}
+    for r in rows:
+        if r.purchase_receipt not in booked or r.name in counted:
+            continue
+        t = out.setdefault(r.item_code, dict(tins=0, qty=0.0))
+        t['tins'] += 1
+        t['qty'] += float(r.received_qty or r.nominal_qty or 0)
+    return out
+
+
+def _ink_codes():
+    return {i.name for i in tagged_stock.container_items()}
+
+
 def _book_rows():
     company, room = _place()
     units = _units({'warehouse': room, 'kind': 'Container'})
-    codes = sorted({u['item_code'] for u in units if u.get('item_code')})
-    items, balances = {}, {}
+    po = _po_tins(room, units)
+    balances = {k: v for k, v in _balances(room, _ink_codes() | {u['item_code'] for u in units if u.get('item_code')}).items()
+                if v.get('qty')}
+    codes = sorted({u['item_code'] for u in units if u.get('item_code')} | set(balances) | set(po))
+    items = {}
     if codes:
         for i in frappe.get_list('Item', filters={'name': ['in', codes]},
                                  fields=['name', 'item_name', 'stock_uom', 'has_batch_no'], limit_page_length=0):
             items[i.name] = dict(i)
-        for b in frappe.get_list('Bin', filters={'item_code': ['in', codes], 'warehouse': room},
-                                 fields=['item_code', 'actual_qty', 'valuation_rate'], limit_page_length=0):
-            balances[b.item_code] = dict(qty=b.actual_qty, valuation_rate=b.valuation_rate)
-    return company, room, core.book_rows(units, items, balances)
+    return company, room, core.book_rows(units, items, balances, po)
 
 
 @frappe.whitelist()

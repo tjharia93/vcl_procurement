@@ -62,6 +62,7 @@ class InkRoomCount {
 			<div class="irc-card">
 				<label>${__('Ink (colour and brand)')}</label>
 				<input class="form-control" list="irc-items" data-f="item" placeholder="${__('Type to search, e.g. Process Cyan')}">
+				<div class="irc-stock" data-f="stock"></div>
 				<datalist id="irc-items">${d.items.map((i) => `<option value="${esc(i.item_name)} · ${esc(i.name)}"></option>`).join('')}</datalist>
 				<div class="irc-row">
 					<div><label>${__('Pack size per tin')} <span data-f="uom"></span></label><input class="form-control" type="number" inputmode="decimal" min="0" step="any" data-f="nominal_qty"></div>
@@ -98,7 +99,16 @@ class InkRoomCount {
 			const code = v.includes(' · ') ? v.split(' · ').pop() : v;
 			return d.items.find((i) => i.name === code.trim());
 		};
-		const showUom = () => { const i = item(); $b.find('[data-f=uom]').text(i ? i.stock_uom : ''); };
+		const showUom = () => {
+			const i = item();
+			$b.find('[data-f=uom]').text(i ? i.stock_uom : '');
+			// What the books hold of this ink in the Ink Room, and how much of it is already in labelled tins.
+			$b.find('[data-f=stock]').html(i ? `
+				<div><span>${__('In the books')}</span><b>${num(i.book_qty)} ${esc(i.stock_uom)}</b></div>
+				<div><span>${__('In labelled tins')} (${i.tins})</span><b>${num(i.in_tins_qty)} ${esc(i.stock_uom)}</b></div>
+				<div><span>${__('Not in any tin yet')}</span><b>${num(i.not_in_tins_qty)} ${esc(i.stock_uom)}</b></div>
+				${i.unknown_tins ? `<small class="text-muted">${__('Opened tins with no estimate, left out of these figures: {0}', [i.unknown_tins])}</small>` : ''}` : '');
+		};
 		$b.find('[data-f=item]').on('change input', showUom);
 		$b.find('[data-act=add-opened]').on('click', () => { this.opened.push(''); draw(); showUom(); });
 		$b.find('[data-act=register]').on('click', () => this.register($b, item()));
@@ -223,31 +233,35 @@ class InkRoomCount {
 	renderBook($b) {
 		const k = this.book;
 		const routeText = {
-			'Tick first': __('Tick every tin first'), 'Nothing to book': __('No tin present'),
-			Opening: __('Not in the books here: opening draft'), Reconcile: __('In the books here: reconcile to the count'),
+			'Not counted': __('No tins counted yet'), 'Tick first': __('Tick every tin first'),
+			'Nothing to book': __('No tin present'), Matches: __('Tins match the books'),
+			Opening: __('Books hold none: opening draft'), Reconcile: __('Set the books to the tins'),
 			'In draft': __('Draft waiting for you'), Done: __('Done'),
 		};
 		$b.html(`
 			<div class="irc-card">
-				<p>${__('Opening: the books hold none of this ink in {0}. Enter the rate and prepare the draft Opening Stock reconciliation.', [esc(k.warehouse)])}</p>
-				<p>${__('Reconcile: the books already hold this ink here, so the opening draft would refuse it. Tick the inks and open a Stock Reconciliation that sets each to the counted quantity. Only do this once every tin of that ink is registered and ticked: the reconciliation sets the whole Ink Room balance.')}</p>
+				<p>${__('For each ink: what the books hold in {0}, how much of it is in labelled tins (purchase tins already received, plus the tins counted here), and how much is in no tin. Once every tin of an ink is ticked:', [esc(k.warehouse)])}</p>
+				<ul>
+					<li>${__('Books hold none: enter the rate and prepare the opening draft.')}</li>
+					<li>${__('Books and tins differ: tick the ink and open a Stock Reconciliation that sets the books to what the tins hold. Held tins are left out.')}</li>
+				</ul>
 				<label>${__('Posting date')}</label><input class="form-control irc-narrow" type="date" data-f="posting_date" value="${esc(k.today)}" max="${esc(k.today)}">
 			</div>
 			<div class="irc-card irc-scroll"><table class="table table-condensed">
-				<thead><tr><th></th><th>${__('Ink')}</th><th>${__('Tins')}</th><th>${__('Counted')}</th><th>${__('In books')}</th><th>${__('Difference')}</th><th>${__('Next')}</th></tr></thead>
+				<thead><tr><th></th><th>${__('Ink')}</th><th>${__('In the books')}</th><th>${__('In labelled tins')}</th><th>${__('In no tin')}</th><th>${__('Books become')}</th><th>${__('Next')}</th></tr></thead>
 				<tbody>${k.rows.map((r) => `<tr>
 					<td>${r.route === 'Reconcile' && !r.blockers.length ? `<input type="checkbox" data-rec="${esc(r.item_code)}">` : ''}</td>
 					<td><b>${esc(r.item_name)}</b><br><small>${esc(r.item_code)}</small></td>
-					<td>${r.present} ${__('present')}${r.held ? `, ${r.held} ${__('held')} (${num(r.held_qty)})` : ''}${r.not_found ? `, ${r.not_found} ${__('not found')}` : ''}${r.unticked ? `, <b>${r.unticked} ${__('to tick')}</b>` : ''}</td>
-					<td>${num(r.counted_qty)} ${esc(r.stock_uom)}</td>
-					<td>${num(r.book_qty)}</td>
-					<td>${num(r.counted_qty - r.book_qty)}</td>
+					<td>${num(r.book_qty)} ${esc(r.stock_uom)}</td>
+					<td>${num(r.in_tins_qty)}<br><small class="text-muted">${r.po_tins ? `${r.po_tins} ${__('purchase')}, ` : ''}${r.present} ${__('counted')}${r.held ? `, ${r.held} ${__('held')}` : ''}${r.not_found ? `, ${r.not_found} ${__('not found')}` : ''}${r.unticked ? `, <b>${r.unticked} ${__('to tick')}</b>` : ''}</small></td>
+					<td class="${r.not_in_tins_qty ? 'text-danger' : ''}">${num(r.not_in_tins_qty)}</td>
+					<td>${['Reconcile', 'Opening'].includes(r.route) ? num(r.route === 'Opening' ? r.counted_qty : r.target_qty) : ''}</td>
 					<td>${esc(routeText[r.route] || r.route)}
 						${r.blockers.map((x) => `<div class="text-danger small">${esc(x)}</div>`).join('')}
 						${r.drafts.map((x) => `<div><a href="/app/stock-reconciliation/${encodeURIComponent(x)}">${esc(x)}</a></div>`).join('')}
 						${r.route === 'Opening' && !r.blockers.length ? `<div class="irc-opening"><input class="form-control input-sm" type="number" step="any" min="0" placeholder="${__('Rate per {0}', [esc(r.stock_uom)])}" data-rate="${esc(r.item_code)}"><button class="btn btn-xs btn-primary" data-open="${esc(r.item_code)}">${__('Prepare opening draft')}</button></div>` : ''}
 					</td></tr>`).join('')}</tbody></table>
-				${k.rows.length ? '' : `<p>${__('No tins registered in the Ink Room yet.')}</p>`}
+				${k.rows.length ? '' : `<p>${__('No ink in the Ink Room yet.')}</p>`}
 			</div>
 			<button class="btn btn-primary" data-act="reconcile">${__('Open Stock Reconciliation for ticked inks')}</button>
 			<p class="text-muted small">${esc(k.notice)}</p>`);
@@ -315,4 +329,6 @@ const IRC_CSS = `
 .irc-opening { display: flex; gap: 6px; margin-top: 4px; }
 .irc-opening input { max-width: 130px; }
 .irc-notice { margin-top: 12px; }
+.irc-stock { margin: 8px 0; }
+.irc-stock div { display: flex; justify-content: space-between; padding: 4px 8px; background: var(--subtle-fg, #f4f5f7); border-radius: 4px; margin-bottom: 4px; }
 `;

@@ -84,19 +84,62 @@ def in_scope(kind, warehouse, ink_room):
     return kind == 'Container' and warehouse == ink_room
 
 
-def book_rows(units, items, balances):
-    """One row per ink: what was counted and how it goes into the books.
+def unit_qty(u):
+    """Quantity in one tin in its own unit, or None when not known. Never guessed."""
+    if not u.get('quantity_known') or u.get('observed_qty') in (None, ''):
+        return None
+    return float(u['observed_qty'])
+
+
+def tin_totals(units, po_tins):
+    """Per ink, what the tins registered so far hold: {code: {tins, qty, unknown}}.
+
+    units: Ink Room container units; a tin ticked Not found is left out.
+    po_tins: {code: {tins, qty}} for labelled purchase tins already in the books.
+    """
+    out = {}
+    for code, t in (po_tins or {}).items():
+        out[code] = dict(tins=int(t.get('tins') or 0), qty=float(t.get('qty') or 0), unknown=0)
+    for u in units:
+        if u.get('count_outcome') == 'Not found' or not u.get('item_code'):
+            continue
+        t = out.setdefault(u['item_code'], dict(tins=0, qty=0.0, unknown=0))
+        t['tins'] += 1
+        q = unit_qty(u)
+        if q is None:
+            t['unknown'] += 1
+        else:
+            t['qty'] += q
+    for t in out.values():
+        t['qty'] = round(t['qty'], 6)
+    return out
+
+
+def split(book_qty, in_tins_qty):
+    """Book stock of one ink split into the part held in labelled tins and the part in no tin.
+    A negative 'not in a tin' means the tins hold more than the books."""
+    book = round(float(book_qty or 0), 6)
+    tins = round(float(in_tins_qty or 0), 6)
+    return dict(book_qty=book, in_tins_qty=tins, not_in_tins_qty=round(book - tins, 6))
+
+
+def book_rows(units, items, balances, po_tins=None):
+    """One row per ink in the Ink Room: book stock, what labelled tins hold, what no tin holds,
+    and the way into the books.
 
     units: Ink Room container units (dicts: name, item_code, kind, stock_uom, fill_state,
-      quantity_known, observed_qty, count_outcome, status, active_movement, ledger_status,
-      stock_draft, stock_draft_status, modified).
+      quantity_known, observed_qty, count_outcome, status, active_movement, stock_draft,
+      stock_draft_status, modified).
     items: {item_code: {stock_uom, has_batch_no, item_name}}.
     balances: {item_code: {qty, valuation_rate}} in the Ink Room today.
-    route: 'Tick first' (tins not yet ticked), 'Done' (every counted tin is on a submitted
-    draft), 'Opening' (the books hold none here) or 'Reconcile' (the books hold some here,
-    so the opening draft would refuse it).
+    po_tins: {item_code: {tins, qty}}: labelled purchase tins in the Ink Room whose receipt is
+      submitted, so already in the books.
+    Inks with book stock but no tin are listed too, all of it "not in a tin".
+    route: 'Not counted', 'Tick first', 'Nothing to book', 'Matches', 'Opening' (the books hold
+    none here), 'Reconcile' (books and tins differ), 'In draft', 'Done'.
     """
-    by_item = {}
+    po_tins = po_tins or {}
+    by_item = {code: [] for code in set(balances) | set(po_tins)}
     for u in units:
         by_item.setdefault(u.get('item_code') or '', []).append(u)
     out = []
@@ -104,9 +147,11 @@ def book_rows(units, items, balances):
         mine = sorted(by_item[code], key=lambda u: u['name'])
         item = items.get(code) or {}
         bal = balances.get(code) or {}
+        po = po_tins.get(code) or {}
         row = dict(item_code=code, item_name=item.get('item_name') or code, stock_uom=item.get('stock_uom'),
                    has_batch_no=bool(item.get('has_batch_no')), tins=len(mine), unticked=0, present=0, held=0,
-                   not_found=0, counted_qty=0.0, held_qty=0.0, unknown=[], book_qty=float(bal.get('qty') or 0),
+                   not_found=0, counted_qty=0.0, held_qty=0.0, po_tins=int(po.get('tins') or 0),
+                   po_qty=round(float(po.get('qty') or 0), 6), unknown=[],
                    valuation_rate=float(bal.get('valuation_rate') or 0), units=[], blockers=[], in_draft=[])
         for u in mine:
             outcome = u.get('count_outcome') or ''
@@ -132,11 +177,17 @@ def book_rows(units, items, balances):
                 row['in_draft'].append((u['stock_draft'], u['stock_draft_status']))
         row['counted_qty'] = round(row['counted_qty'], 6)
         row['held_qty'] = round(row['held_qty'], 6)
+        # Tins that hold book stock: labelled purchase tins plus the counted tins, held ones included.
+        row.update(split(bal.get('qty'), row['po_qty'] + row['counted_qty'] + row['held_qty']))
+        # What the Ink Room balance becomes: every tin present. Held tins are left out.
+        row['target_qty'] = round(row['po_qty'] + row['counted_qty'], 6)
         if not code:
             row['blockers'].append('These tins have no item. Register them again with the right ink.')
         if row['unknown']:
             row['blockers'] += row['unknown']
-        if row['unticked']:
+        if not mine:
+            route = 'Not counted'
+        elif row['unticked']:
             route = 'Tick first'
         elif not row['present']:
             route = 'Nothing to book'
@@ -144,12 +195,14 @@ def book_rows(units, items, balances):
             route = 'Done'
         elif row['in_draft']:
             route = 'In draft'
-        elif row['book_qty']:
+        elif not row['book_qty']:
+            route = 'Opening'
+        elif abs(row['book_qty'] - row['target_qty']) < 1e-6:
+            route = 'Matches'
+        else:
             route = 'Reconcile'
             if row['has_batch_no']:
                 row['blockers'].append('This ink is batch-tracked. Reconcile its batches in Stock Reconciliation by hand.')
-        else:
-            route = 'Opening'
         row['route'] = route
         row['drafts'] = sorted({d for d, _ in row.pop('in_draft')})
         row.pop('unknown')
@@ -158,12 +211,13 @@ def book_rows(units, items, balances):
 
 
 def reconciliation_lines(rows, warehouse):
-    """Lines for a new Stock Reconciliation: counted quantity per ink at today's rate."""
+    """Lines for a new Stock Reconciliation: what the tins present hold (labelled purchase tins plus
+    counted tins) per ink, at today's rate."""
     lines = []
     for r in rows:
         if r['route'] != 'Reconcile' or r['blockers']:
             raise ValueError('%s cannot be reconciled from here yet.' % r['item_code'])
-        lines.append(dict(item_code=r['item_code'], warehouse=warehouse, qty=r['counted_qty'],
+        lines.append(dict(item_code=r['item_code'], warehouse=warehouse, qty=r['target_qty'],
                           valuation_rate=r['valuation_rate']))
     if not lines:
         raise ValueError('Choose at least one ink to reconcile.')
