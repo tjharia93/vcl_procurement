@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2B3990">
+<meta name="robots" content="noindex">
+<title>VCL Stock</title>
+<link rel="manifest" href="/stock.webmanifest">
+<link rel="icon" href="/assets/vcl_procurement/images/vc_icon.png">
+<link rel="apple-touch-icon" href="/assets/vcl_procurement/images/stock/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="VCL Stock">
+<style>
+:root{--blue:#2B3990;--ink:#1C1E2E;--muted:#5A5F7A;--line:#DDE0F0;--soft:#EDEEF3;--bg:#F4F6FA;--red:#C0392B}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+header{background:var(--blue);color:#fff;padding:12px 16px;padding-top:calc(12px + env(safe-area-inset-top));display:flex;align-items:center;justify-content:space-between;gap:12px}
+header b{font-size:18px;letter-spacing:.2px}
+header span{opacity:.85;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+main{max-width:560px;margin:0 auto;padding:16px 16px calc(24px + env(safe-area-inset-bottom))}
+.tile{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 16px;margin-bottom:12px;color:inherit;text-decoration:none;min-height:84px;box-shadow:0 1px 3px rgba(28,30,46,.06)}
+.tile:active{background:var(--soft)}
+.tile i{flex:none;width:48px;height:48px;border-radius:12px;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-style:normal}
+.tile i svg{width:26px;height:26px}
+.tile b{display:block;font-size:18px}
+.tile small{display:block;color:var(--muted);font-size:14px;margin-top:2px}
+.empty{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;color:var(--muted)}
+.install{background:#fff;border:2px dashed var(--line);border-radius:12px;padding:14px 16px;margin-top:20px}
+.install b{display:block;margin-bottom:4px}
+.install p{margin:0;color:var(--muted);font-size:14px}
+.install button{font:inherit;font-weight:600;width:100%;margin-top:12px;padding:12px;border:0;border-radius:10px;background:var(--blue);color:#fff;cursor:pointer}
+.foot{display:flex;justify-content:space-between;margin-top:24px;font-size:14px}
+.foot a{color:var(--muted)}
+#offline{display:none;background:#FDE7E4;color:var(--red);font-weight:600;border-radius:10px;padding:10px 12px;margin-bottom:12px}
+</style>
+</head>
+<body>
+<header><b>VCL Stock</b><span>{{ full_name }}</span></header>
+<main>
+  <div id="offline" role="status">No connection. The pages below need ERPNext to be reachable.</div>
+  {% for t in tiles %}
+  <a class="tile" href="{{ t.url }}">
+    <i aria-hidden="true">{% if t.key == 'scan' %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M7 12h10"/></svg>{% elif t.key == 'receive' %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8"/></svg>{% else %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>{% endif %}</i>
+    <span><b>{{ t.label }}</b><small>{{ t.note }}</small></span>
+  </a>
+  {% else %}
+  <div class="empty">Your login has no stock pages yet. Ask Tanuj to give you the Stock User role.</div>
+  {% endfor %}
+
+  <div class="install" id="install" hidden>
+    <b>Put VCL Stock on your home screen</b>
+    <p id="installText">Opens full screen like an app, with no browser bar.</p>
+    <button type="button" id="installBtn" hidden>Install app</button>
+  </div>
+
+  <div class="foot"><a href="/app">Open ERPNext</a></div>
+</main>
+<script>
+(function () {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/stock-sw.js', { scope: '/' }).catch(function () {});
+
+  var off = document.getElementById('offline');
+  function net() { off.style.display = navigator.onLine ? 'none' : 'block'; }
+  addEventListener('online', net); addEventListener('offline', net); net();
+
+  var standalone = (matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  if (standalone) return;
+  var box = document.getElementById('install'), btn = document.getElementById('installBtn');
+  var text = document.getElementById('installText'), prompt = null;
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent)) {
+    text.textContent = 'In Safari, tap the Share button, then Add to Home Screen.';
+    box.hidden = false;
+  } else {
+    text.textContent = 'In Chrome, tap the \u22ee menu, then Install app (or Add to Home screen).';
+    box.hidden = false;
+  }
+  addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); prompt = e;
+    text.textContent = 'Opens full screen like an app, with no browser bar.';
+    btn.hidden = false; box.hidden = false;
+  });
+  btn.onclick = function () {
+    if (!prompt) return;
+    prompt.prompt();
+    prompt.userChoice.then(function () { prompt = null; btn.hidden = true; });
+  };
+  addEventListener('appinstalled', function () { box.hidden = true; });
+})();
+</script>
+</body>
+</html>
