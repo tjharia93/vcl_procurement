@@ -1,0 +1,38 @@
+{
+ "content": null,
+ "creation": "2026-12-18 12:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Page",
+ "idx": 0,
+ "modified": "2026-12-18 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Reel Tracking",
+ "name": "ink-scan",
+ "owner": "Administrator",
+ "page_name": "ink-scan",
+ "roles": [
+  {
+   "role": "Stock User"
+  },
+  {
+   "role": "Stock Manager"
+  },
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "Ink Issuer"
+  },
+  {
+   "role": "Purchase User"
+  },
+  {
+   "role": "Purchase Manager"
+  }
+ ],
+ "script": null,
+ "standard": "Yes",
+ "style": null,
+ "system_page": 0,
+ "title": "Ink scan"
+}

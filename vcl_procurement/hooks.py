@@ -82,6 +82,9 @@ jinja = {"methods": ["vcl_procurement.reel_intake.reel_print_html",
     "vcl_procurement.container_tracking.container_native_print",
     "vcl_procurement.container_receive.receiving_qr"]}
 
+# The Ink scan PO step, from a submitted ink Material Request.
+doctype_js = {"Material Request": "public/js/material_request_ink.js"}
+
 # Scheduled Tasks
 # ----------------
 scheduler_events = {

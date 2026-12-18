@@ -211,7 +211,7 @@ class Page(unittest.TestCase):
         for u in out['units']:
             self.assertIn(u['name'], html)
         self.assertIn('NOMINAL PACK: 20 Kg', html)
-        self.assertTrue(all('/compass/stock-tags/VCL-IC-' in c.args[0] for c in qr.call_args_list))
+        self.assertTrue(all('/app/ink-scan/VCL-IC-' in c.args[0] for c in qr.call_args_list))
 
     def test_book_is_refused_to_counters_and_other_managers(self):
         for roles, user in ((['Ink Room Counter'], TANUJ), (['Stock Manager'], 'store@test')):
