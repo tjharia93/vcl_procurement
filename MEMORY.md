@@ -4,10 +4,10 @@ Last updated: **2026-11-17**
 
 ## VCL Stock app (installed from Chrome, not an APK) — 2026-12-18 (branch `claude/project-thread-sucts8`, NOT merged, NOT deployed; no migrate)
 - Tanuj, 18/12: one installable stock app covering receiving, the Ink Room count and the scan page. Chose a launcher over the existing pages (no rebuild).
-- `/stock` (`www/stock.html` + `stock.py`): tiles per user from `stock_app_core.tiles` (Scan: Desk `/app/ink-scan` once that Page exists and the user may open it, else `/scan`; Receive: `RECEIVE_ROLES`; Ink Room count: Page roles + System User). `/stock?go=<tile>` = long-press shortcuts.
+- `/stock-app` (`www/stock-app.html` + `stock_app.py`; `/stock` is taken by another app's reel page on the site): tiles per user from `stock_app_core.tiles` (Scan: Desk `/app/ink-scan` once that Page exists and the user may open it, else `/scan`; Receive: `RECEIVE_ROLES`; Ink Room count: Page roles + System User). `/stock-app?go=<tile>` = long-press shortcuts.
 - `/stock.webmanifest` and `/stock-sw.js` are served by the `page_renderer` hook (`stock_app.StockAppFiles`) because www won't serve .js/.json and the worker must sit at the root. Manifest scope is "/" so Desk and www pages stay in the app window. The worker caches nothing; it only shows a "No connection" page for offline page loads.
 - `public/js/stock_app_nav.js` (app_include_js + /scan + /receive): in the installed app only, adds a "Stock home" way back. Icons in `public/images/stock/` (from vc_icon.png).
-- Install: open /stock in Chrome on the phone, sign in, menu > Install app. Never run on a bench; launcher checked only as a rendered mock at Pixel 7 size.
+- Install: open /stock-app in Chrome on the phone, sign in, menu > Install app. Never run on a bench; launcher checked only as a rendered mock at Pixel 7 size.
 
 ## Ink Room count Desk page — 2026-12-15 (branch `claude/project-thread-1krc1b`, NOT merged, NOT deployed; MIGRATE needed)
 - Tanuj, 15/12: a Desk version of the Ink Room opening count (SOP "Ink Room opening count and tagging existing tins", section "Desk version"). Desk page `/app/ink-room-count` (`reel_tracking/page/ink_room_count/`), server `ink_count.py`, rules `ink_count_core.py`, tests `tests/test_ink_count.py`.

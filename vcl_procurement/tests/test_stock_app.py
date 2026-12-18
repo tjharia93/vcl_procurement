@@ -59,11 +59,11 @@ class Tiles(unittest.TestCase):
 class Manifest(unittest.TestCase):
     def test_installable_and_scoped_to_the_whole_site(self):
         m = core.manifest()
-        self.assertEqual((m['display'], m['scope'], m['id']), ('standalone', '/', '/stock'))
-        self.assertTrue(m['start_url'].startswith('/stock'))
+        self.assertEqual((m['display'], m['scope'], m['id']), ('standalone', '/', '/stock-app'))
+        self.assertTrue(m['start_url'].startswith('/stock-app'))
         sizes = {(i['sizes'], i['purpose']) for i in m['icons']}
         self.assertTrue({('192x192', 'any'), ('512x512', 'any'), ('512x512', 'maskable')} <= sizes)
-        self.assertEqual([s['url'] for s in m['shortcuts']], ['/stock?go=scan', '/stock?go=receive', '/stock?go=count'])
+        self.assertEqual([s['url'] for s in m['shortcuts']], ['/stock-app?go=scan', '/stock-app?go=receive', '/stock-app?go=count'])
 
     def test_icon_files_exist(self):
         import os

@@ -1,6 +1,6 @@
 """VCL Stock: the phone app people install from Chrome (a web app, not an APK). Pure Python.
 
-The app is a launcher at /stock. Its manifest's scope is the whole site, so the pages it opens
+The app is a launcher at /stock-app (/stock is already taken by another app's reel page). Its manifest's scope is the whole site, so the pages it opens
 (/scan, /receive, the Desk pages /app/ink-room-count and /app/ink-scan) stay inside the installed
 app window. This module decides which tiles a user sees and builds the manifest; stock_app.py
 reads the site and serves the files.
@@ -10,7 +10,7 @@ from .container_receive_core import RECEIVE_ROLES
 APP_NAME = 'VCL Stock'
 THEME = '#2B3990'
 BACKGROUND = '#F4F6FA'
-START = '/stock'
+START = '/stock-app'
 ICONS = '/assets/vcl_procurement/images/stock/'
 
 # Desk pages: shown only to a System User whose roles meet the Page's own roles.
@@ -59,7 +59,7 @@ def tiles(roles, page_roles, desk):
 
 
 def go_target(key, roles, page_roles, desk):
-    """/stock?go=<key> (home-screen shortcuts): the tile's url, or the launcher when not allowed."""
+    """/stock-app?go=<key> (home-screen shortcuts): the tile's url, or the launcher when not allowed."""
     return tile_url(key, roles, page_roles, desk) if key in {t['key'] for t in TILES} else None
 
 
