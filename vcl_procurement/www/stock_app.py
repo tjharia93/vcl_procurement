@@ -1,6 +1,6 @@
-"""/stock: home screen of the VCL Stock app (installed from Chrome, not an APK). Signed-in users only.
+"""/stock-app: home screen of the VCL Stock app (installed from Chrome, not an APK). Signed-in users only.
 
-/stock?go=<tile> (the app's long-press shortcuts) jumps straight to that tile's page when the
+/stock-app?go=<tile> (the app's long-press shortcuts) jumps straight to that tile's page when the
 user may use it.
 """
 import frappe
@@ -12,7 +12,7 @@ no_cache = 1
 
 def get_context(context):
     if frappe.session.user == 'Guest':
-        frappe.local.flags.redirect_location = '/login?redirect-to=/stock'
+        frappe.local.flags.redirect_location = '/login?redirect-to=/stock-app'
         raise frappe.Redirect
     roles, page_roles, desk = stock_app.user_access()
     go = core.go_target(frappe.form_dict.get('go'), roles, page_roles, desk)

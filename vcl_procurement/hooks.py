@@ -67,7 +67,7 @@ fixtures = [
 ]
 
 # VCL Stock app (installed from Chrome): serves /stock.webmanifest and /stock-sw.js, and gives
-# Desk pages opened inside the installed app a way back to /stock.
+# Desk pages opened inside the installed app a way back to /stock-app.
 page_renderer = ["vcl_procurement.stock_app.StockAppFiles"]
 app_include_js = ["/assets/vcl_procurement/js/stock_app_nav.js"]
 
