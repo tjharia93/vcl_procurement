@@ -12,6 +12,17 @@ Last updated: **2026-11-17**
 - Labels: standard print (100 x 30 or A4) until the Ink Room label printer exists.
 - Checked only with unit tests and a 390px mock of the page; never run on a bench.
 
+## Ink scan page /app/ink-scan — 2026-12-18 (branch `claude/project-thread-74dh5d`, NOT merged, NOT deployed; MIGRATE needed)
+- Desk page `ink-scan` (`reel_tracking/page/ink_scan`), server `ink_scan.py`, rules `ink_scan_core.py` (tests `tests/test_ink_scan.py`). Design: prototype https://claude.ai/artifact/Dt7qHL5vDVZsMPo73QvGHS. Keep the page name: the /stock launcher (PR #9) looks for it.
+- Routes: `/app/ink-scan/<VCL-IC id>` one tin, `/ink/<colour slug>` one colour (ink card QR), `/mr/<MR>` PO step, `/cards` printable ink cards 90x55 on A4.
+- Migrate adds: role `Ink Issuer` (pre_model_sync patch `add_ink_issuer_role`), DocType `Ink Tin Event` (Issued / Empty / Moved log; the tin's state comes from it, no field on Stock Container or Physical Stock Unit changes except `warehouse` on Move).
+- Access: Issue and Move need Ink Issuer (or Stock Manager / System Manager); Mark empty and Reorder any page role (Stock User up); PO step Purchase User/Manager, Stock Manager.
+- Issue: job card (Material Issue, expense 5111.2 found by account_number, or `ink_issue_expense_account`), general use with reason (same account, Tanuj 16/12), Work Order transfer to WIP only if `ink_issue_work_orders` = 1. **Stock Entries stay draft unless site config `ink_scan_post` = 1.** Re-scan of an issued tin warns and offers only Mark empty. Same request_id = no second issue.
+- Colour = item name minus brand word (`ink_brands`, default Faha/Farben/LPC), or `ink_colours` {item: colour}, or the template when the item is a variant. No item data changed. Reorder level/qty from each brand item's Item Reorder row for the Ink Room (max across brands).
+- Reorder raises and submits a Purchase MR; "Any brand" names the brand bought last and says ANY BRAND OK in the line description. Open MR/PO lines for the colour warn first.
+- Labels: `/receive?c=ID` now redirects to the scan page once the tin has arrived (or is a counted tin). New Ink Room count labels encode `/app/ink-scan/ID`. The Ink Room count leaves issued/empty tins out of "in labelled tins".
+- Material Request form gets "Create > Pick ink supplier" (doctype_js) for submitted purchase MRs with ink lines.
+
 ## QR receiving for ink/chemical containers (/receive) — 2026-12-11 (branch `claude/qr-container-receiving`, NOT merged, NOT deployed; no migrate)
 - Tanuj, 11/12: make receiving labelled containers easier with the QR. Defaults chosen and told to him: quantity defaults to the nominal pack; any stores role (Stock User and up) can scan in; only Stock Manager/System Manager can create the draft receipt (existing Server Script `vcl_container_make_receipt`), and a person submits it.
 - `www/receive.html` + `receive.py` (route `/receive?po=PO` or `?c=VCL-IC-...`), API `container_receive.py` (`receive_page`, `arrive`, `hold`), rules in `container_receive_core.py` (tests `tests/test_container_receive.py`). Blank lot/expiry/date/warehouse take the last checked container on the same PO. Camera code copied from /scan.

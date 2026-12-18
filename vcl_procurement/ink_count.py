@@ -110,7 +110,8 @@ def count_page():
     out.sort(key=lambda s: (s['observed_on'], s['reference']), reverse=True)
     # Per ink: book stock in the Ink Room, what labelled tins hold, and what no tin holds yet.
     # Counters see this; they never have to say whether stock is in the books.
-    room_units = _units({'warehouse': room, 'kind': 'Container'})
+    gone = _gone()
+    room_units = [u for u in _units({'warehouse': room, 'kind': 'Container'}) if u['name'] not in gone]
     tins = core.tin_totals(room_units, _po_tins(room, room_units))
     found = tagged_stock.container_items()
     balances = _balances(room, {i.name for i in found})
@@ -166,7 +167,8 @@ def labels(sheet, format='label', name=None):
     from vcl_procurement.inventory_labels import container_labels_html
     from urllib.parse import quote
     for r in rows:
-        r['qr_uri'] = _qr('/compass/stock-tags/' + quote(r['name'], safe=''))
+        # The tin label opens the Ink scan page for that tin (18/12/2026).
+        r['qr_uri'] = _qr('/app/ink-scan/' + quote(r['name'], safe=''))
     return dict(html=_validate(container_labels_html, [dict(r, item_name=r['material']) for r in rows], format))
 
 
@@ -192,6 +194,14 @@ def _balances(room, codes):
                                      fields=['item_code', 'actual_qty', 'valuation_rate'], limit_page_length=0)}
 
 
+def _gone():
+    """Tins issued or marked empty on the Ink scan page: they have left the room."""
+    if not frappe.db.exists('DocType', 'Ink Tin Event'):
+        return set()
+    return set(frappe.get_all('Ink Tin Event', filters={'event': ['in', ['Issued', 'Empty']]}, pluck='tin_id',
+                              limit_page_length=0))
+
+
 def _po_tins(room, units):
     """Labelled purchase tins (Stock Container) in the Ink Room whose Purchase Receipt is submitted,
     so their contents are in the books: {item_code: {tins, qty}}. A purchase tin registered again
@@ -203,9 +213,10 @@ def _po_tins(room, units):
     booked = set(frappe.get_list('Purchase Receipt', filters={'name': ['in', receipts], 'docstatus': 1},
                                  pluck='name', limit_page_length=0)) if receipts else set()
     counted = {u.get('source_name') for u in units if u.get('source_doctype') == 'Stock Container'}
+    gone = _gone()
     out = {}
     for r in rows:
-        if r.purchase_receipt not in booked or r.name in counted:
+        if r.purchase_receipt not in booked or r.name in counted or r.name in gone:
             continue
         t = out.setdefault(r.item_code, dict(tins=0, qty=0.0))
         t['tins'] += 1
