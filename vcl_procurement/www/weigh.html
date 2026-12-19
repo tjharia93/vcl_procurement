@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2B3990">
+<meta name="robots" content="noindex">
+<title>Weigh computer paper</title>
+<link rel="icon" href="/assets/vcl_procurement/images/vc_icon.png">
+<link rel="manifest" href="/stock.webmanifest">
+<script src="/assets/vcl_procurement/js/stock_app_nav.js" defer></script>
+<script>window.csrf_token = "{{ csrf_token }}"; window.has_backend = {{ 1 if has_backend else 0 }};</script>
+<style>
+:root{--blue:#2B3990;--ink:#1C1E2E;--muted:#5A5F7A;--line:#DDE0F0;--soft:#EDEEF3;--bg:#F4F6FA;--red:#C0392B;--green:#2E7D32;--amber:#9A6700}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+header{background:var(--blue);color:#fff;padding:12px 16px;padding-top:calc(12px + env(safe-area-inset-top));display:flex;align-items:center;justify-content:space-between;gap:12px}
+header b{font-size:18px}header a{color:#fff;opacity:.85;font-size:14px;text-decoration:none}
+main{max-width:560px;margin:0 auto;padding:16px 16px calc(32px + env(safe-area-inset-bottom))}
+h2{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin:18px 2px 8px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.grid.five{grid-template-columns:repeat(5,1fr)}
+button{font:inherit;border:0;border-radius:10px;cursor:pointer;min-height:48px}
+.opt{background:#fff;border:2px solid var(--line);color:var(--ink);font-weight:600;padding:10px 8px;text-align:left}
+.opt small{display:block;font-weight:400;color:var(--muted);font-size:13px}
+.opt.on{border-color:var(--blue);background:var(--soft)}
+.sw{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px;border:1px solid rgba(0,0,0,.15)}
+.main{width:100%;background:var(--blue);color:#fff;font-weight:700;font-size:17px;margin-top:12px}
+.main:disabled{opacity:.45}
+.ghost{width:100%;background:#fff;color:var(--blue);border:2px solid var(--blue);font-weight:600;margin-top:8px}
+.danger{width:100%;background:var(--red);color:#fff;font-weight:700;margin-top:8px}
+input,select{font:inherit;width:100%;padding:12px 14px;border:2px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+input:focus,select:focus{outline:none;border-color:var(--blue)}
+#weight{font-size:34px;font-weight:800;text-align:right;padding:10px 14px}
+.should{display:flex;justify-content:space-between;color:var(--muted);font-size:14px;margin:8px 2px 0}
+.msg{border-radius:10px;padding:10px 12px;margin-bottom:12px;font-weight:600}
+.msg.ok{background:#E4F4E6;color:var(--green)}.msg.warn{background:#FFF1D6;color:var(--amber)}.msg.bad{background:#FDE7E4;color:var(--red)}.msg.plain{background:var(--soft);color:var(--ink);font-weight:400}
+.hero{font-size:40px;font-weight:800;text-align:center;margin:6px 0}
+.tally{display:flex;justify-content:space-between;gap:8px;text-align:center}
+.tally div{flex:1}.tally b{display:block;font-size:22px}.tally span{font-size:12px;color:var(--muted)}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--soft)}
+li:first-child{border-top:0}
+li .t{flex:1}li .t small{display:block;color:var(--muted);font-size:13px}
+li .f{font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px}
+.f.ok{background:#E4F4E6;color:var(--green)}.f.light,.f.heavy,.f.reject{background:#FDE7E4;color:var(--red)}.f.unchecked{background:#FFF1D6;color:var(--amber)}
+li button{min-height:36px;background:none;color:var(--red);font-weight:600;padding:0 8px}
+.muted{color:var(--muted);font-size:14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><b>Weigh computer paper</b><a href="/stock-app" data-stock-home>Stock home</a></header>
+<main>
+  <div id="flash" class="msg" hidden></div>
+
+  <!-- 1. Who is weighing, and what kind of pack -->
+  <section id="sStart" hidden>
+    <h2>Who is weighing?</h2>
+    <div class="grid" id="weighers"></div>
+    <h2>Whose pack?</h2>
+    <div class="grid">
+      <button class="opt on" data-pack="house" type="button">House pack<small>Yellow, Purple, Pink, Blue</small></button>
+      <button class="opt" data-pack="customer" type="button">Customer pack<small>Green label</small></button>
+    </div>
+    <h2>Job card (optional)</h2>
+    <input id="job" placeholder="e.g. JC-4471" autocapitalize="characters" spellcheck="false" autocomplete="off">
+    <button class="main" id="begin" type="button" disabled>Start weighing</button>
+    <p class="muted">If you already started today, this carries on with the same receipt.</p>
+  </section>
+
+  <!-- 2. Weigh one carton -->
+  <section id="sWeigh" hidden>
+    <div id="customerBox" hidden>
+      <h2>Customer</h2>
+      <select id="customer"></select>
+    </div>
+    <h2>Label colour</h2>
+    <div class="grid" id="colours"></div>
+    <h2>Parts</h2>
+    <div class="grid five" id="parts"></div>
+    <h2>Weight</h2>
+    <input id="weight" inputmode="decimal" placeholder="0.00" autocomplete="off" aria-label="Weight in kg">
+    <div class="should"><span id="packing"></span><span id="should"></span></div>
+    <div id="drift" class="msg warn" hidden>The last two cartons were light. A third means the run is light: check the packing.</div>
+    <button class="main" id="add" type="button" disabled>Add carton</button>
+  </section>
+
+  <!-- 3. Out of weight: stop before it goes on -->
+  <section id="sOut" hidden>
+    <div class="card">
+      <h2 style="margin-top:0">This carton</h2>
+      <div class="hero" id="outKg"></div>
+      <div class="msg bad" id="outLine" style="text-align:center"></div>
+      <div class="msg plain" id="outHint"></div>
+    </div>
+    <button class="danger" id="reject" type="button">Reject: put a red label on it</button>
+    <button class="ghost" id="accept" type="button">Keep it as weighed</button>
+    <button class="ghost" id="back" type="button">Weigh it again</button>
+  </section>
+
+  <!-- Receipt so far -->
+  <section id="sReceipt" hidden>
+    <h2 id="rHead">Today's receipt</h2>
+    <div class="card">
+      <div class="tally" id="tally"></div>
+    </div>
+    <div class="card" id="noJob" hidden><span class="muted">No job card on this receipt.</span>
+      <div style="display:flex;gap:8px;margin-top:8px"><input id="job2" placeholder="Job card" autocapitalize="characters" spellcheck="false" autocomplete="off"><button class="opt" id="setJob" type="button" style="min-width:80px;text-align:center">Add</button></div>
+    </div>
+    <div class="card"><ul id="rows"></ul><p class="muted" id="none">No cartons yet.</p></div>
+    <button class="main" id="finish" type="button">Finish: send to stores</button>
+    <p class="muted">Posts the cartons into Finished Goods as one stock entry, received in the weigher's name. Red cartons are counted but never posted.</p>
+  </section>
+
+  <!-- 4. Done -->
+  <section id="sDone" hidden>
+    <div class="msg ok" id="doneLine"></div>
+    <div class="card"><div class="tally" id="doneTally"></div><p class="muted" id="doneNote"></p></div>
+    <button class="main" id="again" type="button">Weigh another batch</button>
+  </section>
+</main>
+<script>
+(function () {
+  var S = 'production_log.production_floor.stores.';
+  var $ = function (id) { return document.getElementById(id); };
+  var SWATCH = { Yellow: '#F4D03F', Purple: '#8E44AD', Pink: '#F1948A', Blue: '#3498DB', Green: '#27AE60', Red: '#C0392B' };
+  var HOUSE = ['Yellow', 'Purple', 'Pink', 'Blue'];
+  var MAX_KG = 50;
+  var setup = null, receipt = null, st = { who: null, pack: 'house', colour: null, parts: null, customer: null, pending: null }, busy = false;
+
+  function call(method, args, post) {
+    var url = '/api/method/' + S + method, opts = { credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-Frappe-CSRF-Token': window.csrf_token } };
+    var body = new URLSearchParams(); Object.keys(args || {}).forEach(function (k) { if (args[k] != null) body.set(k, args[k]); });
+    if (post) { opts.method = 'POST'; opts.body = body; } else if (body.toString()) { url += '?' + body.toString(); }
+    return fetch(url, opts).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (j) {
+        if (res.status === 401) { location.href = '/login?redirect-to=/weigh'; }
+        if (!res.ok) { var m = 'No signal or the server refused. Nothing was saved; try again.'; try { m = JSON.parse(JSON.parse(j._server_messages)[0]).message; } catch (e) { if (j.exception) m = String(j.exception).split(':').slice(1).join(':').trim() || m; } throw new Error(m); }
+        return j.message;
+      });
+    });
+  }
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  function kg(v) { return Number(v || 0).toFixed(2) + ' kg'; }
+  function say(text, kind) { var f = $('flash'); f.textContent = text || ''; f.className = 'msg ' + (kind || 'bad'); f.hidden = !text; if (text) scrollTo(0, 0); }
+  function show(step) {
+    ['sStart', 'sWeigh', 'sOut', 'sReceipt', 'sDone'].forEach(function (id) { $(id).hidden = true; });
+    if (step === 'start') $('sStart').hidden = false;
+    if (step === 'weigh') { $('sWeigh').hidden = false; $('sReceipt').hidden = false; }
+    if (step === 'out') $('sOut').hidden = false;
+    if (step === 'done') $('sDone').hidden = false;
+  }
+  function run(p) {
+    if (busy) return Promise.resolve(); busy = true; say('');
+    document.body.style.opacity = .7;
+    return p().catch(function (e) { say(e.message, 'bad'); }).then(function () { busy = false; document.body.style.opacity = 1; });
+  }
+  function pick(container, value, attr) {
+    Array.prototype.forEach.call(container.children, function (b) { b.classList.toggle('on', b.getAttribute(attr) === String(value)); });
+  }
+
+  // ---- the same verdict as the server, shown before the carton is posted ----
+  function standard() {
+    if (!setup || !st.colour || !st.parts) return null;
+    var want = st.colour === 'Green' ? st.customer : null;
+    return (setup.standards || []).filter(function (s) {
+      return s.colour === st.colour && Number(s.parts) === Number(st.parts) && (s.customer || null) === (want || null);
+    })[0] || null;
+  }
+  function tolerance(s) {
+    if (Number(s.tolerance_kg) > 0) return Number(s.tolerance_kg);
+    var pct = s.tolerance_pct != null ? Number(s.tolerance_pct) : Number(setup.default_tolerance_pct || 2);
+    return Math.round(Number(s.standard_kg) * pct / 100 * 1000) / 1000;
+  }
+  function verdict(w) {
+    var s = standard();
+    if (!s || !(Number(s.standard_kg) > 0)) return { flag: 'unchecked' };
+    var t = tolerance(s), std = Number(s.standard_kg), v = Math.round((w - std) * 100) / 100;
+    return { flag: w < std - t - 1e-9 ? 'light' : w > std + t + 1e-9 ? 'heavy' : 'ok', variance: v, expected: std };
+  }
+  function weight() {
+    var w = Number(String($('weight').value || '').trim().replace(',', '.'));
+    return w > 0 && w <= MAX_KG ? w : null;
+  }
+
+  // ---- screens ----
+  function drawStart() {
+    var box = $('weighers'); box.innerHTML = '';
+    (setup.weighers || []).forEach(function (w) {
+      var b = el('button', 'opt', w); b.type = 'button'; b.setAttribute('data-who', w);
+      b.onclick = function () { st.who = w; pick(box, w, 'data-who'); $('begin').disabled = false; };
+      box.appendChild(b);
+    });
+    var saved = localStorage.getItem('vcl_weigher');
+    if (saved && (setup.weighers || []).indexOf(saved) >= 0) { st.who = saved; pick(box, saved, 'data-who'); $('begin').disabled = false; }
+    show('start');
+  }
+  function customers() {
+    var seen = {}, out = [];
+    (setup.standards || []).forEach(function (s) { if (s.customer && !seen[s.customer]) { seen[s.customer] = 1; out.push({ name: s.customer, label: s.customer_name || s.customer }); } });
+    return out.sort(function (a, b) { return a.label.localeCompare(b.label); });
+  }
+  function drawWeigh() {
+    var green = st.pack === 'customer';
+    $('customerBox').hidden = !green;
+    if (green) {
+      var sel = $('customer'); sel.innerHTML = '';
+      var list = customers();
+      sel.appendChild(el('option', '', list.length ? 'Pick the customer' : 'No customer has a carton standard yet')).value = '';
+      list.forEach(function (c) { var o = el('option', '', c.label); o.value = c.name; sel.appendChild(o); });
+      if (st.customer) sel.value = st.customer;
+    }
+    var cols = $('colours'); cols.innerHTML = '';
+    (green ? ['Green'] : HOUSE).forEach(function (c) {
+      var meaning = ((setup.colours || []).filter(function (x) { return x.name === c; })[0] || {}).meaning || '';
+      var b = el('button', 'opt'); b.type = 'button'; b.setAttribute('data-colour', c);
+      var sw = el('span', 'sw'); sw.style.background = SWATCH[c]; b.appendChild(sw); b.appendChild(document.createTextNode(c));
+      b.appendChild(el('small', '', meaning));
+      b.onclick = function () { st.colour = c; pick(cols, c, 'data-colour'); refresh(); };
+      cols.appendChild(b);
+    });
+    if (green) st.colour = 'Green';
+    else if (HOUSE.indexOf(st.colour) < 0) st.colour = null;
+    if (st.colour) pick(cols, st.colour, 'data-colour');
+    var parts = $('parts'); parts.innerHTML = '';
+    [1, 2, 3, 4, 5].forEach(function (p) {
+      var b = el('button', 'opt', p + ' pt'); b.type = 'button'; b.style.textAlign = 'center'; b.setAttribute('data-parts', p);
+      b.onclick = function () { st.parts = p; pick(parts, p, 'data-parts'); refresh(); };
+      parts.appendChild(b);
+    });
+    if (st.parts) pick(parts, st.parts, 'data-parts');
+    show('weigh'); drawReceipt(); refresh();
+  }
+  function refresh() {
+    var s = standard();
+    $('packing').textContent = st.colour && st.parts ? 'Packing ' + (s && s.sheets_per_pack ? s.sheets_per_pack + ' sets · ' : '') + st.parts + ' pt' : '';
+    $('should').textContent = s && Number(s.standard_kg) > 0 ? 'should weigh ' + kg(s.standard_kg) : (st.colour && st.parts ? 'no standard to check against' : '');
+    $('add').disabled = !(st.colour && st.parts && weight() && (st.colour !== 'Green' || st.customer));
+  }
+  function tallyHtml(box, t) {
+    box.innerHTML = '';
+    [['Cartons', t.cartons], ['OK', t.ok], ['Light', t.light], ['Heavy', t.heavy], ['Red', t.reject], ['kg', Number(t.total_kg || 0).toFixed(1)]].forEach(function (p) {
+      var d = el('div'); d.appendChild(el('b', '', String(p[1] || 0))); d.appendChild(el('span', '', p[0])); box.appendChild(d);
+    });
+  }
+  function drawReceipt() {
+    if (!receipt) return;
+    $('rHead').textContent = receipt.name + ' · ' + (receipt.weigher || '');
+    tallyHtml($('tally'), receipt.tally || {});
+    $('noJob').hidden = !!receipt.job_card;
+    var ul = $('rows'); ul.innerHTML = '';
+    var rows = (receipt.cartons || []).slice().reverse();
+    $('none').hidden = rows.length > 0;
+    rows.forEach(function (c) {
+      var li = el('li'); var sw = el('span', 'sw'); sw.style.background = SWATCH[c.colour] || '#ccc'; li.appendChild(sw);
+      var t = el('div', 't', '#' + c.seq + ' · ' + c.colour + ' ' + c.parts + ' part');
+      t.appendChild(el('small', '', kg(c.weight_kg) + (c.customer ? ' · ' + c.customer : ''))); li.appendChild(t);
+      li.appendChild(el('span', 'f ' + c.flag, c.verdict || c.flag));
+      var rm = el('button', '', 'Remove'); rm.type = 'button';
+      rm.onclick = function () { run(function () { return call('remove_carton', { receipt: receipt.name, row: c.name }, true).then(function (r) { receipt = r; drawReceipt(); }); }); };
+      li.appendChild(rm); ul.appendChild(li);
+    });
+    var checked = (receipt.cartons || []).map(function (c) { return c.flag; }).filter(function (f) { return f === 'ok' || f === 'light' || f === 'heavy'; }).slice(-2);
+    $('drift').hidden = !(checked.length === 2 && checked[0] === 'light' && checked[1] === 'light');
+    $('finish').disabled = !(receipt.cartons || []).length;
+  }
+  function post(colour, w) {
+    return run(function () {
+      return call('add_carton', { receipt: receipt.name, colour: colour, parts: st.parts, weight_kg: w.toFixed(3), customer: colour === 'Green' ? st.customer : null }, true).then(function (r) {
+        receipt = r; $('weight').value = ''; st.pending = null;
+        var row = r.row || {};
+        say('#' + row.seq + ' ' + colour + ' ' + st.parts + ' pt, ' + kg(w) + ': ' + (row.verdict || row.flag), row.flag === 'ok' ? 'ok' : row.flag === 'unchecked' ? 'warn' : 'bad');
+        drawWeigh();
+      });
+    });
+  }
+
+  // ---- wiring ----
+  Array.prototype.forEach.call(document.querySelectorAll('[data-pack]'), function (b) {
+    b.onclick = function () { st.pack = b.getAttribute('data-pack'); pick(b.parentNode, st.pack, 'data-pack'); };
+  });
+  $('begin').onclick = function () {
+    run(function () {
+      localStorage.setItem('vcl_weigher', st.who);
+      return call('start_receipt', { weigher: st.who, job_card: $('job').value.trim() || null }, true).then(function (r) { receipt = r; drawWeigh(); });
+    });
+  };
+  $('customer').onchange = function () { st.customer = this.value || null; refresh(); };
+  $('weight').oninput = refresh;
+  $('weight').onkeydown = function (e) { if (e.key === 'Enter' && !$('add').disabled) $('add').click(); };
+  $('add').onclick = function () {
+    var w = weight(); if (!w) return;
+    var v = verdict(w);
+    if (v.flag === 'light' || v.flag === 'heavy') {
+      st.pending = w;
+      $('outKg').textContent = kg(w);
+      $('outLine').textContent = Math.abs(v.variance).toFixed(2) + ' kg ' + v.flag + ' · should be ' + kg(v.expected);
+      $('outHint').textContent = v.flag === 'heavy' ? 'Check for extra sets, the wrong paper, or a scale that needs zeroing.' : 'Check it is not short of sets, or the scale needs zeroing.';
+      show('out'); return;
+    }
+    post(st.colour, w);
+  };
+  $('reject').onclick = function () { post('Red', st.pending); };
+  $('accept').onclick = function () { post(st.colour, st.pending); };
+  $('back').onclick = function () { st.pending = null; drawWeigh(); };
+  $('setJob').onclick = function () {
+    var j = $('job2').value.trim(); if (!j) return;
+    run(function () { return call('set_job_card', { receipt: receipt.name, job_card: j }, true).then(function (r) { receipt = r; drawReceipt(); }); });
+  };
+  $('finish').onclick = function () {
+    var n = (receipt.cartons || []).length;
+    // No browser dialog: a second tap within 5 seconds confirms.
+    if ($('finish').getAttribute('data-sure') !== '1') {
+      $('finish').setAttribute('data-sure', '1'); $('finish').textContent = 'Tap again to send ' + n + ' carton' + (n === 1 ? '' : 's') + ' to stores';
+      setTimeout(function () { $('finish').removeAttribute('data-sure'); $('finish').textContent = 'Finish: send to stores'; }, 5000);
+      return;
+    }
+    run(function () {
+      return call('receive_receipt', { receipt: receipt.name, receiver: st.who }, true).then(function (r) {
+        receipt = r;
+        $('doneLine').textContent = r.stock_entry ? 'Sent to stores: ' + r.stock_entry + ' into ' + (r.warehouse || 'Finished Goods') + '.' : 'Receipt closed. Nothing was posted to stock.';
+        tallyHtml($('doneTally'), r.tally || {});
+        $('doneNote').textContent = r.unposted_note ? 'Not posted (no ERPNext item on the standard): ' + r.unposted_note : '';
+        show('done');
+      });
+    });
+  };
+  $('again').onclick = function () { receipt = null; st.pending = null; drawStart(); };
+
+  if (!window.has_backend) { say('Weighing needs the production app on this site, and it is not installed.', 'bad'); return; }
+  run(function () { return call('get_setup', {}, false).then(function (s) { setup = s; drawStart(); }); });
+})();
+</script>
+</body>
+</html>

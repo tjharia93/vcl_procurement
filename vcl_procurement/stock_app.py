@@ -16,7 +16,7 @@ SW_FILE = os.path.join(os.path.dirname(__file__), 'public', 'js', 'stock_sw.js')
 
 
 def user_access(user=None):
-    """(roles, page_roles, desk) for the signed-in user, as stock_app_core expects them."""
+    """(roles, page_roles, desk, weigh) for the signed-in user, as stock_app_core expects them."""
     user = user or frappe.session.user
     roles = frappe.get_roles(user)
     desk = frappe.db.get_value('User', user, 'user_type') == 'System User'
@@ -24,7 +24,8 @@ def user_access(user=None):
     for r in frappe.get_all('Has Role', filters={'parenttype': 'Page', 'parent': ['in', DESK_PAGES]},
                             fields=['parent', 'role']):
         page_roles.setdefault(r.parent, []).append(r.role)
-    return roles, page_roles, desk
+    weigh = 'production_log' in frappe.get_installed_apps()
+    return roles, page_roles, desk, weigh
 
 
 class StockAppFiles:
