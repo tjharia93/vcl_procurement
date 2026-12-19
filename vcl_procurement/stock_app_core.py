@@ -21,7 +21,11 @@ TILES = (
     dict(key='scan', label='Scan', note='Scan a tin, reel or bundle label'),
     dict(key='receive', label='Receive', note='Tick containers in against a purchase order'),
     dict(key='count', label='Ink Room count', note='Register and tick tins in the Ink Room'),
+    dict(key='weigh', label='Computer paper', note='Weigh finished cartons into Finished Goods'),
 )
+
+# production_log's stores receiving lets these roles weigh (production_floor/stores.py FLOOR_ROLES).
+WEIGH_ROLES = {'VCL Production User', 'VCL Production Manager', 'Stock User', 'Stock Manager', 'System Manager'}
 
 
 def _page_ok(page, roles, page_roles, desk):
@@ -31,11 +35,12 @@ def _page_ok(page, roles, page_roles, desk):
     return bool(desk) and bool(set(roles) & set(page_roles[page] or ()))
 
 
-def tile_url(key, roles, page_roles, desk):
+def tile_url(key, roles, page_roles, desk, weigh=False):
     """Where a tile goes for this user, or None when they can't use it.
 
     roles: the user's roles. page_roles: {page name: [roles]} for the Desk pages that exist on the
-    site. desk: True for a System User. Scan prefers the Desk ink scan page once it exists and the
+    site. desk: True for a System User. weigh: True when production_log (which owns computer
+    paper weighing) is installed. Scan prefers the Desk ink scan page once it exists and the
     user may open it, else the /scan look-up, which every signed-in user may use.
     """
     roles = set(roles or ())
@@ -45,22 +50,24 @@ def tile_url(key, roles, page_roles, desk):
         return '/receive' if roles & RECEIVE_ROLES else None
     if key == 'count':
         return '/app/' + INK_COUNT_PAGE if _page_ok(INK_COUNT_PAGE, roles, page_roles, desk) else None
+    if key == 'weigh':
+        return '/weigh' if weigh and roles & WEIGH_ROLES else None
     return None
 
 
-def tiles(roles, page_roles, desk):
+def tiles(roles, page_roles, desk, weigh=False):
     """The launcher's tiles for this user, in order, each with its url."""
     out = []
     for t in TILES:
-        url = tile_url(t['key'], roles, page_roles, desk)
+        url = tile_url(t['key'], roles, page_roles, desk, weigh)
         if url:
             out.append(dict(t, url=url))
     return out
 
 
-def go_target(key, roles, page_roles, desk):
+def go_target(key, roles, page_roles, desk, weigh=False):
     """/stock-app?go=<key> (home-screen shortcuts): the tile's url, or the launcher when not allowed."""
-    return tile_url(key, roles, page_roles, desk) if key in {t['key'] for t in TILES} else None
+    return tile_url(key, roles, page_roles, desk, weigh) if key in {t['key'] for t in TILES} else None
 
 
 def manifest():

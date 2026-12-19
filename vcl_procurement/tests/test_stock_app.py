@@ -49,6 +49,14 @@ class Tiles(unittest.TestCase):
     def test_counter_without_stock_user_counts_but_cannot_receive(self):
         self.assertEqual(self.keys(['Ink Room Counter']), [('scan', '/scan'), ('count', '/app/ink-room-count')])
 
+    def test_weigh_needs_production_log_and_a_floor_role(self):
+        self.assertEqual(core.tile_url('weigh', ['Stock User'], COUNT_ROLES, True, weigh=True), '/weigh')
+        self.assertEqual(core.tile_url('weigh', ['VCL Production User'], {}, False, weigh=True), '/weigh')
+        self.assertIsNone(core.tile_url('weigh', ['Stock User'], COUNT_ROLES, True, weigh=False))
+        self.assertIsNone(core.tile_url('weigh', ['Employee'], COUNT_ROLES, True, weigh=True))
+        self.assertEqual([t['key'] for t in core.tiles(['Stock User'], COUNT_ROLES, True, weigh=True)],
+                         ['scan', 'receive', 'count', 'weigh'])
+
     def test_go_only_follows_known_allowed_tiles(self):
         self.assertEqual(core.go_target('count', ['Stock User'], COUNT_ROLES, True), '/app/ink-room-count')
         self.assertIsNone(core.go_target('receive', ['Employee'], COUNT_ROLES, True))
@@ -63,7 +71,7 @@ class Manifest(unittest.TestCase):
         self.assertTrue(m['start_url'].startswith('/stock-app'))
         sizes = {(i['sizes'], i['purpose']) for i in m['icons']}
         self.assertTrue({('192x192', 'any'), ('512x512', 'any'), ('512x512', 'maskable')} <= sizes)
-        self.assertEqual([s['url'] for s in m['shortcuts']], ['/stock-app?go=scan', '/stock-app?go=receive', '/stock-app?go=count'])
+        self.assertEqual([s['url'] for s in m['shortcuts']], ['/stock-app?go=scan', '/stock-app?go=receive', '/stock-app?go=count', '/stock-app?go=weigh'])
 
     def test_icon_files_exist(self):
         import os
@@ -99,9 +107,10 @@ class Access(unittest.TestCase):
         frappe.session = types.SimpleNamespace(user='peter@vimit.com')
         frappe.get_roles = lambda user=None: ['Stock User']
         frappe.db = types.SimpleNamespace(get_value=lambda *a, **k: 'System User')
-        roles, pages, desk = stock_app.user_access()
-        self.assertEqual((roles, pages, desk), (['Stock User'], {'ink-room-count': ['Stock User']}, True))
-        self.assertEqual(core.tiles(roles, pages, desk)[-1]['url'], '/app/ink-room-count')
+        frappe.get_installed_apps = lambda: ['frappe', 'erpnext', 'production_log', 'vcl_procurement']
+        roles, pages, desk, weigh = stock_app.user_access()
+        self.assertEqual((roles, pages, desk, weigh), (['Stock User'], {'ink-room-count': ['Stock User']}, True, True))
+        self.assertEqual(core.tiles(roles, pages, desk, weigh)[-1]['url'], '/weigh')
 
 
 if __name__ == '__main__':
