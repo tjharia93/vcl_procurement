@@ -80,6 +80,14 @@ for fieldname, label, fieldtype, options in [
 ]:
     REEL_FIELDS['Batch'].append(dict(fieldname=fieldname, label=label, fieldtype=fieldtype,
         options=options, insert_after=REEL_FIELDS['Batch'][-1]['fieldname']))
+# Country-free reel items (e.g. NCR-250-55-CF-YELLOW, 21/12/2026): where a reel came
+# from is a fact about the reel, so it lives on the Batch, not in the item code.
+REEL_FIELDS['Batch'] += [
+    dict(fieldname='custom_reel_country', label='Country of origin', fieldtype='Link',
+         options='Country', insert_after='custom_reel_order_type', in_standard_filter=1),
+    dict(fieldname='custom_reel_mill', label='Mill / brand', fieldtype='Data',
+         insert_after='custom_reel_country', description='For example Rainbow (APP), Greenstar.'),
+]
 REEL_FIELDS['Purchase Receipt'] = [
     dict(fieldname='custom_reel_source_invoice', label='Reel source invoice', fieldtype='Link',
          options='Purchase Invoice', insert_after='supplier_delivery_note', read_only=1),
@@ -298,6 +306,8 @@ def receive_reels(po, lines, posting_date=None, supplier_delivery_note=None,
         rules.check_receipt_lines(wanted,{idx:maximum for idx,(_pending,maximum) in limits.items()})
     except rules.RuleError as e:
         frappe.throw(str(e))
+    # Default each reel's country of origin to the supplier's country; stores can correct it.
+    supplier_country = frappe.db.get_value('Supplier', po_doc.supplier, 'country') or None
     total = sum(len(reels) for _t, _p, reels in plan)
     ids = iter(allocate_reel_ids(total))
     batches = []
@@ -326,6 +336,7 @@ def receive_reels(po, lines, posting_date=None, supplier_delivery_note=None,
                 'custom_reel_bl_number': source['bl_number'],
                 'custom_reel_container': source['container'],
                 'custom_reel_order_type': source['order_type'],
+                'custom_reel_country': supplier_country,
                 'custom_reel_width_mm': reel['width_mm'], 'custom_reel_gsm': reel['gsm'],
                 'custom_reel_diameter_mm': reel['diameter_mm'],
             }).insert(ignore_permissions=True)
