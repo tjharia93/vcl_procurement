@@ -1,0 +1,114 @@
+{
+  "doctype": "DocType",
+  "name": "Reel Count Line",
+  "module": "Reel Tracking",
+  "engine": "InnoDB",
+  "istable": 1,
+  "editable_grid": 1,
+  "field_order": [
+    "tag",
+    "item_code",
+    "item_name",
+    "colour",
+    "width_mm",
+    "gsm",
+    "net_kg",
+    "rate",
+    "bay",
+    "condition",
+    "supplier_reel_no",
+    "unit"
+  ],
+  "fields": [
+    {
+      "fieldname": "tag",
+      "label": "Tag",
+      "fieldtype": "Data",
+      "in_list_view": 1,
+      "columns": 2,
+      "description": "The VCL-RL tag already on the reel. Leave blank and Register gives it a new one."
+    },
+    {
+      "fieldname": "item_code",
+      "label": "Item",
+      "fieldtype": "Link",
+      "options": "Item",
+      "reqd": 1,
+      "in_list_view": 1,
+      "columns": 2
+    },
+    {
+      "fieldname": "item_name",
+      "label": "Item name",
+      "fieldtype": "Data",
+      "fetch_from": "item_code.item_name",
+      "read_only": 1
+    },
+    {
+      "fieldname": "colour",
+      "label": "Colour",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "width_mm",
+      "label": "Width (mm)",
+      "fieldtype": "Float",
+      "reqd": 1,
+      "in_list_view": 1,
+      "columns": 1
+    },
+    {
+      "fieldname": "gsm",
+      "label": "GSM",
+      "fieldtype": "Float",
+      "reqd": 1,
+      "in_list_view": 1,
+      "columns": 1
+    },
+    {
+      "fieldname": "net_kg",
+      "label": "Kg (weighed)",
+      "fieldtype": "Float",
+      "reqd": 1,
+      "in_list_view": 1,
+      "columns": 1
+    },
+    {
+      "fieldname": "rate",
+      "label": "Rate per kg",
+      "fieldtype": "Currency",
+      "in_list_view": 1,
+      "columns": 1,
+      "description": "Valuation for the opening. Filled from the item; one rate per item."
+    },
+    {
+      "fieldname": "bay",
+      "label": "Bay",
+      "fieldtype": "Data",
+      "in_list_view": 1,
+      "columns": 1
+    },
+    {
+      "fieldname": "condition",
+      "label": "Condition",
+      "fieldtype": "Select",
+      "options": "Good\nPart reel\nDamaged or wet",
+      "default": "Good",
+      "in_list_view": 1,
+      "columns": 1
+    },
+    {
+      "fieldname": "supplier_reel_no",
+      "label": "Mill reel no.",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "unit",
+      "label": "Custody record",
+      "fieldtype": "Link",
+      "options": "Physical Stock Unit",
+      "read_only": 1
+    }
+  ],
+  "permissions": []
+}
