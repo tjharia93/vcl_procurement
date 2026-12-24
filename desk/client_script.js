@@ -198,7 +198,7 @@
 			frappe.confirm(__("Send bill {0} for {1} to QuickBooks as {2}?", [esc(review.docnumber).bold(), money(review.bill_total, review.currency).bold(), esc(review.vendor.name).bold()]), async () => {
 				let at;
 				try {
-					at = await frappe.xcall("vcl_purchase_checks", { action: "push", name, date_reviewed: d.get_value("date_reviewed") ? 1 : 0 }, "POST", { freeze: true, freeze_message: __("Sending to QuickBooks") });
+					at = await frappe.xcall("vcl_purchase_checks", { action: "push", csrf: frappe.csrf_token, name, date_reviewed: d.get_value("date_reviewed") ? 1 : 0 }, "POST", { freeze: true, freeze_message: __("Sending to QuickBooks") });
 				} catch (e) {
 					// The server said why in its own message. A bill date that needs a review can be ticked here.
 					d.set_df_property("date_reviewed", "hidden", 0);

@@ -490,8 +490,9 @@ def order_bills(po):
 if not roles.intersection(set(["Purchase User", "Purchase Manager", "Accounts User", "Accounts Manager", "System Manager"])):
     frappe.throw("This is for purchasing and accounts.", frappe.PermissionError)
 action = arg.get("action")
-if action in ["check", "open_review", "save_review", "push"] and frappe.request.method != "POST":
-    frappe.throw("Use the button on the form.")
+# A plain link must never send a bill. The sandbox does not show the request's method, so ask for the session's own token.
+if action == "push" and (not arg.get("csrf") or arg.get("csrf") != frappe.session.csrf_token):
+    frappe.throw("Use the button on the form.", frappe.PermissionError)
 if action == "strip":
     invoice = readable(arg.get("name"))
     frappe.response["message"] = {"itax": shown_itax(invoice), "qbo": summary(invoice), "can_push": can_push()}
