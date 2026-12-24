@@ -84,6 +84,7 @@
 			size: "extra-large",
 			fields: [
 				{ fieldtype: "HTML", fieldname: "head" },
+				{ fieldtype: "Section Break" },
 				field("vendor", "Vendor in QuickBooks", "Autocomplete", { options: L.vendors }),
 				{ fieldtype: "Column Break" },
 				field("tax_qbo_taxcode", "Tax code for all lines", "Select", {
@@ -140,10 +141,10 @@
 			filling = true;
 			const foreign = review.currency !== "KES";
 			html("head", `${review.error ? `<div class="alert alert-danger">${__("QuickBooks refused it last time:")} ${esc(review.error)}</div>` : ""}
-				<div class="row" style="margin-bottom:12px">
+				<div style="display:flex;flex-wrap:wrap;gap:12px 40px">
 				${[[__("Supplier"), esc(review.supplier)], [__("Bill number"), esc(review.docnumber || "-")], [__("Bill date"), review.txn_date ? frappe.datetime.str_to_user(review.txn_date) : "-"],
 					[__("Total"), money(review.grand_total, review.currency) + (foreign ? `<br><span class="text-muted">${money(review.base_grand_total)}</span>` : "")]]
-					.map(([l, v]) => `<div class="col-sm-3 col-xs-6"><div class="text-muted small">${l}</div><b>${v}</b></div>`).join("")}</div>`);
+					.map(([l, v]) => `<div><div class="text-muted small">${l}</div><b>${v}</b></div>`).join("")}</div>`);
 			d.set_df_property("tax_qbo_taxcode", "options", [{ value: "", label: "" }, ...review.taxcodes]);
 			// A vendor from an unapproved map is only a suggestion: it is left for the person to pick.
 			await d.set_values({ ...review.fields, vendor: review.vendor.approved ? review.vendor.id : null, tax_qbo_taxcode: review.fields.tax_qbo_taxcode || "",
