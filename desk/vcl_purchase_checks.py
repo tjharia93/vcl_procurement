@@ -62,7 +62,9 @@ def itax_status(doc, vat, total):
 
 
 def itax_state(doc):
-    vat, total = our_amounts(doc)
+    ours = our_amounts(doc)      # the sandbox cannot unpack "a, b = ..."
+    vat = ours[0]
+    total = ours[1]
     return {"status": itax_status(doc, vat, total), "vat": vat, "total": total, "kra_vat": flt(doc.get("custom_kra_tax_amount")),
             "kra_total": flt(doc.get("custom_kra_total_amount")), "kra_supplier": doc.get("custom_kra_supplier_name")}
 
