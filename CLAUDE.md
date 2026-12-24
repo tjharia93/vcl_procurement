@@ -35,6 +35,9 @@ screens live in `vcl_compass` and on the `/purchasing-dev` dev page; both call t
 | `vcl_procurement/api/` | whitelisted methods: `po`, `pi`, `purchasing`, `raise_po`, `mr`, `pr`, `search`, `acd`, `push_watch`, `staging`, `masters`, `mappings`, `push_queue` |
 | `vcl_procurement/api/rules.py` | dates, KES, payment schedule, gates, units, tax rows (pure Python) |
 | `vcl_procurement/qbo_sync/doctype/` | 11 QBO Sync DocTypes (caches, maps, push queue, drift log, settings) |
+| `vcl_procurement/api/itax.py`, `itax_rules.py` | iTax check that saves KRA's VAT and total, the weekly unconfirmed email |
+| `vcl_procurement/api/qbo_desk.py`, `qbo_desk_rules.py` | "Send to QuickBooks" review window on the Desk (pushes through `vcl_compass.api.qbo_push`) |
+| `vcl_procurement/public/js/purchase_checks.js` | the Desk buttons on Purchase Invoice and Purchase Order |
 | `vcl_procurement/reels.py` | receive paper reels one Batch at a time |
 | `vcl_procurement/setup_fields.py`, `install.py` | idempotent custom fields, after_install |
 | `vcl_procurement/patches/`, `patches.txt` | migrate patches (all post_model_sync) |

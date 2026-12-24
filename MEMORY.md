@@ -125,6 +125,18 @@ Last updated: **2026-11-17**
 - 2026-04-29 to 04-30 Phase 1 QBO Sync scaffold; event-driven staging on PI submit with ToDo
   sidebar; Import/Local filter dropped; `qbo_last_updated_at_push` stored for drift.
 
+## iTax and QuickBooks on the Desk (24/12/2026, Tanuj; needs deploy + migrate)
+- Purchase Invoice and Purchase Order forms get an "iTax and QuickBooks" button. The bill and the KRA number belong to
+  the invoice, so an order lists its invoices. Imports are not checked on iTax.
+- Confirmed = KRA has the invoice under VCL's PIN and the VAT agrees within KES 1. The total is compared only when the
+  invoice has no VAT, because levies (Kenya Power) make totals differ.
+- Report "Unconfirmed iTax Amounts"; emailed Mondays 07:30 to the daily KRA email's people, or to site config
+  `itax_weekly_recipients`.
+- A queue row on hold ("QBO Bill NNN already holds this. Do not push.") must never be re-staged or pushed: staging again
+  wipes the reason and the bill would be in QuickBooks twice. `qbo_desk._load` refuses it.
+- A whitelisted method called by GET has its writes rolled back by Frappe. Anything that saves KRA's answer is POST.
+- Pills added with `frm.dashboard.add_indicator` land in the Connections tab, out of sight.
+
 ## Decisions
 - Import invoices need bill date, KRA customs entry date and number before submit, enforced on
   the server so the Desk is held too. Importation type only (29-30/09/2026, Tanuj).

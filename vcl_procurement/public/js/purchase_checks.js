@@ -149,7 +149,8 @@
 			// A vendor from an unapproved map is only a suggestion: it is left for the person to pick.
 			await d.set_values({ ...review.fields, vendor: review.vendor.approved ? review.vendor.id : null, tax_qbo_taxcode: review.fields.tax_qbo_taxcode || "",
 				tax_calculation: review.fields.tax_calculation || "Exclusive", qbo_txn_type: review.fields.qbo_txn_type || "Bill" });
-			html("lines", `<div style="overflow-x:auto"><table class="table table-bordered" style="min-width:640px"><thead><tr><th>${__("Item")}</th><th class="text-right">${__("Amount")}</th>
+			// Only a phone needs the sideways scroller, and it cuts off the search list, so it gets room for that.
+			html("lines", `<div style="${window.innerWidth < 768 ? "overflow-x:auto;min-height:300px" : ""}"><table class="table table-bordered" style="min-width:640px"><thead><tr><th>${__("Item")}</th><th class="text-right">${__("Amount")}</th>
 				<th style="width:42%">${__("QuickBooks account or item")}</th><th style="width:20%">${__("Tax code")}</th></tr></thead><tbody></tbody></table></div>`);
 			const $body = d.fields_dict.lines.$wrapper.find("tbody");
 			rows = {};
