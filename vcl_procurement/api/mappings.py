@@ -48,7 +48,9 @@ def upsert_unapproved_map_row(doctype: str, payload: dict) -> dict:
     for key, value in payload.items():
         doc.set(key, value)
     doc.approved = 0
-    doc.insert(ignore_permissions=True)
+    # The QuickBooks side is mandatory but not known yet: a person picks it when approving. Without this, the first
+    # invoice with a new item never reached the queue (ACC-PINV-2026-00816, FUEL SURCHARGE, 24/12/2026).
+    doc.insert(ignore_permissions=True, ignore_mandatory=True)
     todos.assign_unapproved_map_row(doctype, doc.name, str(primary_value))
     frappe.db.commit()
     return {"doctype": doctype, "name": doc.name, "action": "created_unapproved"}

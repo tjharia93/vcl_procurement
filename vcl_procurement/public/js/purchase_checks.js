@@ -143,7 +143,7 @@
 			html("head", `${review.error ? `<div class="alert alert-danger">${__("QuickBooks refused it last time:")} ${esc(review.error)}</div>` : ""}
 				<div style="display:flex;flex-wrap:wrap;gap:12px 40px">
 				${[[__("Supplier"), esc(review.supplier)], [__("Bill number"), esc(review.docnumber || "-")], [__("Bill date"), review.txn_date ? frappe.datetime.str_to_user(review.txn_date) : "-"],
-					[__("Total"), money(review.grand_total, review.currency) + (foreign ? `<br><span class="text-muted">${money(review.base_grand_total)}</span>` : "")]]
+					[__("Bill total"), money(review.bill_total, review.currency) + (review.withheld ? `<br><span class="text-muted small">${__("before {0} withheld", [money(review.withheld, review.currency)])}</span>` : "") + (foreign ? `<br><span class="text-muted">${money(review.base_grand_total)}</span>` : "")]]
 					.map(([l, v]) => `<div><div class="text-muted small">${l}</div><b>${v}</b></div>`).join("")}</div>`);
 			d.set_df_property("tax_qbo_taxcode", "options", [{ value: "", label: "" }, ...review.taxcodes]);
 			// A vendor from an unapproved map is only a suggestion: it is left for the person to pick.
@@ -195,7 +195,7 @@
 		async function send() {
 			if (dirty) await save();
 			if (!review.ready) return frappe.show_alert({ message: __("Not sent. See what needs fixing."), indicator: "red" });
-			frappe.confirm(__("Send bill {0} for {1} to QuickBooks as {2}?", [esc(review.docnumber).bold(), money(review.grand_total, review.currency).bold(), esc(review.vendor.name).bold()]), async () => {
+			frappe.confirm(__("Send bill {0} for {1} to QuickBooks as {2}?", [esc(review.docnumber).bold(), money(review.bill_total, review.currency).bold(), esc(review.vendor.name).bold()]), async () => {
 				let at;
 				try {
 					at = await frappe.xcall(QBO + "push", { name, date_reviewed: d.get_value("date_reviewed") ? 1 : 0 }, "POST", { freeze: true, freeze_message: __("Sending to QuickBooks") });

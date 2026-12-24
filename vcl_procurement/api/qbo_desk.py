@@ -151,9 +151,12 @@ def _review(doc, row):
            "fx": flt(doc.conversion_rate) or 1, "taxes": [t.as_dict() for t in doc.taxes]}
     fields = {f: row.get(f) for f in _ROW}
     found = desk.checks(inv, fields, vendor, lines, codes)
+    withheld = round(sum(abs(flt(t.tax_amount)) for t in doc.taxes if int(t.get("is_tax_withholding_account") or 0)), 2)
     return {"invoice": doc.name, "queue": row.name, "retry": row.docstatus == 1, "error": row.error_message if row.docstatus == 1 else None,
             "supplier": doc.supplier_name, "docnumber": docnumber, "docnumber_source": source, "txn_date": inv["txn_date"],
             "currency": doc.currency, "net_total": doc.net_total, "grand_total": doc.grand_total, "base_grand_total": doc.base_grand_total,
+            # QuickBooks gets the supplier's full bill. Tax we withhold comes off when it is paid, not off the bill.
+            "withheld": withheld, "bill_total": round(flt(doc.grand_total) + withheld, 2),
             "invoice_vat": desk.invoice_vat(inv["taxes"]), "vendor": vendor, "fields": fields, "lines": lines, "checks": found,
             "taxcodes": desk.tax_choices(known, {fields["tax_qbo_taxcode"], *(l["taxcode"] for l in lines)}),
             "ready": all(c["ok"] for c in found),

@@ -75,7 +75,7 @@ FIELDS += [
 # What the last "Check on iTax" said, and when (api/itax.py). The amounts stay in the custom_kra_* fields.
 FIELDS += [
     {"dt": "Purchase Invoice", "fieldname": "custom_itax_result", "label": "iTax check", "fieldtype": "Data",
-     "read_only": 1, "no_copy": 1, "allow_on_submit": 1, "insert_after": "custom_kra_total_amount"},
+     "read_only": 1, "no_copy": 1, "allow_on_submit": 1, "insert_after": "custom_kra_invoice_number"},
     {"dt": "Purchase Invoice", "fieldname": "custom_itax_checked_on", "label": "iTax checked on", "fieldtype": "Datetime",
      "read_only": 1, "no_copy": 1, "allow_on_submit": 1, "insert_after": "custom_itax_result"},
 ]
