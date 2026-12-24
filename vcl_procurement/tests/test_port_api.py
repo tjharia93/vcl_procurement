@@ -43,6 +43,7 @@ utils.flt = lambda v: float(v or 0)
 utils.getdate = lambda v: v if isinstance(v, datetime.date) else datetime.date.fromisoformat(str(v)[:10])
 utils.nowdate = lambda: "2026-10-01"
 utils.today = utils.nowdate
+utils.now_datetime = lambda: datetime.datetime(2026, 10, 1, 9, 0)
 utils.add_days = lambda d, n: d
 utils.date_diff = lambda a, b: (utils.getdate(a) - utils.getdate(b)).days
 frappe.utils = utils
