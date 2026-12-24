@@ -63,12 +63,13 @@ class Job(unittest.TestCase):
         kra_recheck.frappe.get_all = lambda *a, **k: list(rs)
 
     def run_job(self, answers):
-        with mock.patch("vcl_procurement.api.pi._kra_lookup", side_effect=answers):
+        with mock.patch("vcl_procurement.api.pi._kra_lookup", side_effect=answers), mock.patch("vcl_procurement.api.itax.store") as self.stored:
             return kra_recheck.run()
 
     def test_verified_clears_without_email(self):
         self.rows({"name": "PINV-1", "bill_no": "ABC123", "bill_date": "2026-11-05", "supplier": "S", "custom_kra_recheck_tries": 1})
         out = self.run_job([{"valid": True, "inv_date": "2026-11-02"}])
+        self.stored.assert_called_once_with("PINV-1", {"valid": True, "inv_date": "2026-11-02"})   # KRA's amounts are kept too
         self.assertEqual(out["Verified"], 1)
         self.assertEqual(self.sets[-1][1]["custom_kra_recheck"], "Verified")
         self.assertTrue(self.sets[-1][2] is False, "update_modified off: the check must not touch the invoice's modified time")

@@ -25,7 +25,7 @@ def _comment(name, text):
         pass   # a comment must never stop the check
 
 
-def note_live_lookup(doc, kra):
+def note_live_lookup(doc, kra, seconds=None):
     """After a live lookup on the screen: park the invoice when KRA was silent; settle it when it had been parked and KRA now answered.
     Returns the invoice's re-check status after this lookup, or None when it has none."""
     name = doc.get("name")
@@ -35,7 +35,7 @@ def note_live_lookup(doc, kra):
     if rules.kra_is_transient(kra):
         if current != "Pending":
             _set(name, "Pending", 0)
-            _comment(name, "KRA did not answer within %d seconds; it will be checked again every morning." % rules.KRA_DEADLINE_SECONDS)
+            _comment(name, "KRA did not answer within %d seconds; it will be checked again every morning." % (seconds or rules.KRA_DEADLINE_SECONDS))
         return "Pending"
     if current == "Pending":
         outcome = rules.recheck_outcome(kra, doc.get("bill_date"))
@@ -47,7 +47,7 @@ def note_live_lookup(doc, kra):
 
 def run():
     """Scheduled 06:30 daily. Re-checks every Pending invoice; one email lists what needs a person."""
-    from vcl_procurement.api import pi
+    from vcl_procurement.api import itax, pi
 
     rows = frappe.get_all(PI, filters={"custom_kra_recheck": "Pending", "docstatus": ["<", 2]},
                           fields=["name", "bill_no", "bill_date", "supplier", "custom_kra_recheck_tries", "custom_kra_cuin_exempt"],
@@ -60,6 +60,8 @@ def run():
             _set(r["name"], "Verified" if r.get("custom_kra_cuin_exempt") else "Failed", r.get("custom_kra_recheck_tries") or 0)
             continue
         kra = pi._kra_lookup(cuin, deadline=30)   # nobody is waiting on the screen: allow a longer budget
+        if kra is not None:
+            itax.store(r["name"], kra)   # the amounts too, so the weekly iTax list clears by itself
         outcome = rules.recheck_outcome(kra, r.get("bill_date"))
         status, tries, needs_person = rules.next_recheck_state(outcome, int(r.get("custom_kra_recheck_tries") or 0))
         _set(r["name"], status, tries)

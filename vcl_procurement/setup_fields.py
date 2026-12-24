@@ -72,6 +72,14 @@ FIELDS += [
      "read_only": 1, "no_copy": 1, "allow_on_submit": 1, "insert_after": "custom_kra_recheck"},
 ]
 
+# What the last "Check on iTax" said, and when (api/itax.py). The amounts stay in the custom_kra_* fields.
+FIELDS += [
+    {"dt": "Purchase Invoice", "fieldname": "custom_itax_result", "label": "iTax check", "fieldtype": "Data",
+     "read_only": 1, "no_copy": 1, "allow_on_submit": 1, "insert_after": "custom_kra_total_amount"},
+    {"dt": "Purchase Invoice", "fieldname": "custom_itax_checked_on", "label": "iTax checked on", "fieldtype": "Datetime",
+     "read_only": 1, "no_copy": 1, "allow_on_submit": 1, "insert_after": "custom_itax_result"},
+]
+
 # Custom Fields on the QBO Bill Push Queue: send an invoice to QuickBooks as an Expense (paid by
 # cheque) instead of a Bill, and post a typed VAT amount as its own line with no rate calculation.
 _Q = "QBO Bill Push Queue"

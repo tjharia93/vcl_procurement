@@ -19,3 +19,4 @@ vcl_procurement.patches.add_kra_recheck_fields
 vcl_procurement.patches.reel_labels_100x70
 vcl_procurement.patches.add_import_cost_fields
 vcl_procurement.patches.add_bill_upload_field
+vcl_procurement.patches.add_itax_fields

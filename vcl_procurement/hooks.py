@@ -71,6 +71,9 @@ fixtures = [
 page_renderer = ["vcl_procurement.stock_app.StockAppFiles"]
 app_include_js = ["/assets/vcl_procurement/js/stock_app_nav.js"]
 
+# "Check on iTax" and "Send to QuickBooks" on the Desk forms (api/itax.py, api/qbo_desk.py)
+doctype_js = {"Purchase Invoice": "public/js/purchase_checks.js", "Purchase Order": "public/js/purchase_checks.js"}
+
 # Installation
 # ------------
 after_install = "vcl_procurement.install.after_install"
@@ -88,6 +91,8 @@ scheduler_events = {
     "cron": {
         # Mondays 07:00: chase import invoices that still have no ACD reference code
         "0 7 * * 1": ["vcl_procurement.api.acd.monday_reminder"],
+        # Mondays 07:30: the purchase invoices whose amount is not confirmed on iTax
+        "30 7 * * 1": ["vcl_procurement.api.itax.weekly_email"],
         # every morning 06:30: look again at invoices whose KRA lookup did not answer in time
         "30 6 * * *": ["vcl_procurement.api.kra_recheck.run"],
         # every 15 minutes: say so when a submitted queue row has waited over 30 min for the box to push it
