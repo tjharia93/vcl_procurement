@@ -29,7 +29,7 @@
 		} else if (r.status === "No KRA number") {
 			body += `<p>${__("The Supplier Invoice No is empty or is not a KRA number, so there is nothing to look up.")}</p>`;
 		} else if (r.status === "KRA has no such invoice") {
-			body += `<p>${__("KRA says: {0}", [esc(r.error)])}</p><p>${__("Check the number against the supplier's tax invoice. If it is right, ask the supplier.")}</p>`;
+			body += `<p>${__("KRA says: {0}", [esc(r.error)])}</p><p>${__("A new invoice can take a few days to show. Check the number against the supplier's tax invoice; if it is right and still missing, ask the supplier.")}</p>`;
 		} else if (r.status === "Not made out to VCL's PIN") {
 			body += `<p>${__("KRA has this invoice under {0}, PIN {1}. Ask the supplier to issue it again to VCL's PIN.", [esc(r.buyer || "-"), esc(r.buyer_pin || "-")])}</p>`;
 		}
@@ -154,6 +154,7 @@
 				<th style="width:42%">${__("QuickBooks account or item")}</th><th style="width:20%">${__("Tax code")}</th></tr></thead><tbody></tbody></table></div>`);
 			const $body = d.fields_dict.lines.$wrapper.find("tbody");
 			rows = {};
+			const last_times = [];
 			for (const l of review.lines) {
 				const $tr = $(`<tr><td>${esc(l.description.slice(0, 90))}<div class="text-muted small">${flt(l.qty)} x ${flt(l.rate)}</div></td>
 					<td class="text-right">${money(l.amount, review.currency)}</td><td class="to"></td><td class="tax"></td></tr>`).appendTo($body);
@@ -165,15 +166,20 @@
 				await set(l.item ? "item" : "account", l.item || l.account);
 				rows[l.name] = { target, tax, charge: l.description.startsWith("Charge: ") };
 				const last = (history[l.erp_item] || [])[0];
+				const use = async () => {
+					await set(last.route === "Item" ? "item" : "account", last.dest_id);
+					if (last.taxcode) tax.val(last.taxcode);
+					touch();
+				};
 				if (last && last.dest_id !== (last.route === "Item" ? l.item : l.account)) {
-					$(`<div class="small text-muted" style="margin-top:4px">${__("Last time: {0}", [esc(last.dest_name)])} <a>${__("Use this")}</a></div>`)
-						.appendTo($tr.find(".to")).find("a").on("click", async () => {
-							await set(last.route === "Item" ? "item" : "account", last.dest_id);
-							if (last.taxcode) tax.val(last.taxcode);
-							touch();
-						});
+					$(`<div class="small text-muted" style="margin-top:4px">${__("Last time: {0}", [esc(last.dest_name)])} <a style="text-decoration:underline;color:var(--blue-600)">${__("Use this")}</a></div>`)
+						.appendTo($tr.find(".to")).find("a").on("click", use);
+					last_times.push(use);
 				}
 			}
+			if (last_times.length > 1)
+				$(`<button class="btn btn-default btn-sm" style="margin-bottom:10px">${__("Use last time for all {0} lines", [last_times.length])}</button>`)
+					.prependTo(d.fields_dict.lines.$wrapper).on("click", async () => { for (const use of last_times) await use(); });
 			// Controls report their first value late, so wait before treating a change as the person's.
 			setTimeout(() => (filling = false), 400);
 			dirty = false;
