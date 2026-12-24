@@ -13,7 +13,7 @@
 	const pill = (text, colour) => `<span class="indicator-pill ${colour}">${esc(text)}</span>`;
 	const itax_colour = (s) => (s === "Confirmed" ? "green" : ["Not checked yet", "KRA did not answer"].includes(s) ? "orange" : "red");
 	const qbo_colour = (s) => ({ pushed: "green", hold: "red", failed: "red", sending: "blue" }[s] || "gray");
-	const qbo_short = (q) => ({ hold: __("On hold"), failed: __("Refused by QuickBooks") }[q.state] || q.text);
+	const qbo_short = (q) => ({ hold: __("On hold"), failed: __("Refused"), none: __("Not sent"), ready: __("Not sent") }[q.state] || q.text);
 
 	// ---------- iTax ----------
 	async function check_itax(name) {
@@ -227,6 +227,7 @@
 	// ---------- the forms ----------
 	frappe.ui.form.on("Purchase Invoice", {
 		async refresh(frm) {
+			frm.layout.wrapper.find(".vcl-purchase-checks").remove(); // the form is reused for the next invoice
 			if (frm.is_new() || frm.doc.docstatus === 2) return;
 			const name = frm.doc.name;
 			const s = await frappe.xcall(QBO + "strip", { name }).catch(() => null);
@@ -234,8 +235,13 @@
 			const group = __("iTax and QuickBooks");
 			frm.remove_custom_button(__("Check on iTax"), group);
 			frm.remove_custom_button(__("Send to QuickBooks"), group);
+			// Above the tabs: the form's own dashboard pills sit out of sight in the Connections tab.
+			frm.layout.wrapper.find(".vcl-purchase-checks").remove();
+			const pills = [];
+			if (s.itax) pills.push(pill(__("iTax: {0}", [__(s.itax.status)]), itax_colour(s.itax.status)));
+			if (frm.doc.docstatus === 1) pills.push(pill(__("QuickBooks: {0}", [qbo_short(s.qbo)]), qbo_colour(s.qbo.state)));
+			if (pills.length) $(`<div class="vcl-purchase-checks" style="padding:10px 24px 0;display:flex;flex-wrap:wrap;gap:8px">${pills.join("")}</div>`).prependTo(frm.layout.wrapper);
 			if (s.itax) {
-				frm.dashboard.add_indicator(__("iTax: {0}", [__(s.itax.status)]), itax_colour(s.itax.status));
 				frm.add_custom_button(__("Check on iTax"), async () => {
 					if (frm.is_dirty()) return frappe.msgprint(__("Save the invoice first."));
 					await check_itax(name);
@@ -243,7 +249,6 @@
 				}, group);
 			}
 			if (frm.doc.docstatus !== 1) return;
-			frm.dashboard.add_indicator(__("QuickBooks: {0}", [qbo_short(s.qbo)]), qbo_colour(s.qbo.state));
 			if (s.can_push && s.qbo.state === "hold") frm.add_custom_button(__("Send to QuickBooks"), () => frappe.msgprint({ title: __("On hold"), message: esc(s.qbo.text), indicator: "red" }), group);
 			if (s.can_push && ["none", "ready", "failed"].includes(s.qbo.state)) frm.add_custom_button(__("Send to QuickBooks"), () => send_to_quickbooks(name, reload(frm, name)), group);
 		},
