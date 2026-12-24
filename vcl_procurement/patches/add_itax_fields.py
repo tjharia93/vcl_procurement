@@ -10,6 +10,7 @@ DESK_COPIES = [("Client Script", "VCL iTax and QuickBooks - Purchase Invoice", {
                ("Client Script", "VCL iTax and QuickBooks - Purchase Order", {"enabled": 0}),
                ("Server Script", "VCL Purchase Checks", {"disabled": 1}),
                ("Auto Email Report", "Unconfirmed iTax Amounts", {"enabled": 0})]
+REPORT = "Unconfirmed iTax Amounts"
 
 
 def execute():
@@ -17,4 +18,8 @@ def execute():
     for doctype, name, off in DESK_COPIES:
         if frappe.db.exists(doctype, name):
             frappe.db.set_value(doctype, name, off)
+    # The Desk report has the same name and is newer than the app's file, so a migrate alone would keep the old one.
+    if frappe.db.get_value("Report", REPORT, "is_standard") == "No":
+        frappe.delete_doc("Report", REPORT, force=True, ignore_permissions=True)
+    frappe.reload_doc("qbo_sync", "report", "unconfirmed_itax_amounts", force=True)
     frappe.clear_cache()

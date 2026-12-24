@@ -125,7 +125,13 @@ Last updated: **2026-11-17**
 - 2026-04-29 to 04-30 Phase 1 QBO Sync scaffold; event-driven staging on PI submit with ToDo
   sidebar; Import/Local filter dropped; `qbo_last_updated_at_push` stored for drift.
 
-## iTax and QuickBooks on the Desk (24/12/2026, Tanuj; needs deploy + migrate)
+## iTax and QuickBooks on the Desk (24/12/2026, Tanuj)
+- LIVE on the Desk since 24/12 without a deploy, from `desk/`: Server Script "VCL Purchase Checks", two Client Scripts
+  "VCL iTax and QuickBooks - Purchase Invoice / Order" (only tanuj.haria@ sees them, `ONLY` in `desk/build.py`), Report and
+  Auto Email Report "Unconfirmed iTax Amounts". The patch `add_itax_fields` switches these off when the app is deployed.
+  Change the app and `desk/` together. Before the deploy, open the app's version up to the same people.
+- A new item with no QBO Item Map row used to fail staging on submit, so the bill never reached the queue. Fixed in
+  `mappings.upsert_unapproved_map_row`, needs the deploy; the Desk window makes the row itself meanwhile.
 - Purchase Invoice and Purchase Order forms get an "iTax and QuickBooks" button. The bill and the KRA number belong to
   the invoice, so an order lists its invoices. Imports are not checked on iTax.
 - Confirmed = KRA has the invoice under VCL's PIN and the VAT agrees within KES 1. The total is compared only when the
