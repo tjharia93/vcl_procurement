@@ -1,6 +1,15 @@
 # MEMORY — read this first
 
-Last updated: **2026-11-17**
+Last updated: **2026-12-30**
+
+## Any-word item search on Desk — 2026-12-30 (branch `claude/any-word-item-search`, NOT merged, NOT deployed; MIGRATE needed)
+- Tanuj, 30/12: typing 3195 must find VCL-RL-2026-03195, and item words must match in any order wherever an item code is picked. Built first as Client/Server Scripts on the site, then moved here at his request.
+- `public/js/item_search.js` (app_include_js, every Desk page) wraps `frappe.call` once. Item link searches of two or more words go to `item_search.item_link`; the scan box on Stores Lookup / Stores Issue gets suggestions and part labels from `item_search.stores_labels`. Rules in `item_search_core.py`.
+- Filters are kept because the matches go back through ERPNext's own `search_link`. Only ERPNext's standard and BOM item queries are touched. The selling forms (`vcl_sales_dashboard`, `vcl_compass`) and Reel Count have their own any-word search.
+- The stores forms' own code is still on the site (Client Scripts "Stores Lookup Form" / "Stores Issue Form", Server Script "VCL Stores"). `stores_labels` has the same role gate as "VCL Stores" (`VCL CRM Sponsor`): change both together.
+- Patch `disable_any_word_client_scripts` switches off the 31 site Client Scripts named "... Any-word (Item) Search". Until the migrate runs, both can be on: they share the flag `window.vcl_item_search_on` and the scan box marker.
+- After it is checked live, disable Server Scripts "VCL Item Search" and "VCL Stores Search" by hand. The patch leaves them because Desk tabs opened before the deploy still call them.
+- Tests: `tests/test_item_search.py`, `node scripts/check_item_search.cjs`. The app version has not run on a bench; the site scripts it was ported from were checked live on 30/12.
 
 ## VCL Stock app (installed from Chrome, not an APK) — 2026-12-18 (branch `claude/project-thread-sucts8`, NOT merged, NOT deployed; no migrate)
 - Tanuj, 18/12: one installable stock app covering receiving, the Ink Room count and the scan page. Chose a launcher over the existing pages (no rebuild).
